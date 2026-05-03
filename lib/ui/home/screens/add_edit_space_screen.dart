@@ -25,7 +25,7 @@ class AddEditSpaceScreen extends StatefulWidget {
 class _AddEditSpaceScreenState extends State<AddEditSpaceScreen> {
   late final TextEditingController _nameController;
   int _selectedIcon = Icons.home.codePoint;
-  int _selectedColor = Colors.teal.value;
+  int _selectedColor = 0xFF4CAF50; // green default
   String? _photoPath;
   bool get isEditing => widget.spaceId != null;
 
@@ -70,6 +70,7 @@ class _AddEditSpaceScreenState extends State<AddEditSpaceScreen> {
         title: Text(isEditing ? l10n.editSpace : l10n.addSpace),
         actions: [
           TextButton(
+            key: const ValueKey('space_save_button'),
             onPressed: _save,
             child: Text(l10n.save),
           ),
@@ -114,6 +115,7 @@ class _AddEditSpaceScreenState extends State<AddEditSpaceScreen> {
             const SizedBox(height: 16),
 
             TextField(
+              key: const ValueKey('space_name_field'),
               controller: _nameController,
               decoration: InputDecoration(
                 labelText: l10n.spaceName,

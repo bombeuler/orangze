@@ -19,3 +19,20 @@ class UpdateLastUsedLocation extends SettingsEvent {
 
   UpdateLastUsedLocation(this.locationId);
 }
+
+class SwitchActiveIdentity extends SettingsEvent {
+  final String? identity;
+
+  SwitchActiveIdentity(this.identity);
+}
+
+class UpdateIdentities extends SettingsEvent {
+  final List<String> identities;
+
+  UpdateIdentities(this.identities);
+}
+
+class UpdateThemeColor extends SettingsEvent {
+  final int index;
+  UpdateThemeColor(this.index);
+}

@@ -102,7 +102,7 @@ class AddEditTagScreen extends StatefulWidget {
 
 class _AddEditTagScreenState extends State<AddEditTagScreen> {
   late final TextEditingController _nameController;
-  int _selectedColor = Colors.teal.value;
+  int _selectedColor = 0xFF4CAF50;
 
   bool get isEditing => widget.tagId != null;
 

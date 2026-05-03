@@ -37,6 +37,9 @@ class Item extends HiveObject {
   @HiveField(9)
   DateTime updatedAt;
 
+  @HiveField(10)
+  String? identity;
+
   Item({
     required this.id,
     required this.locationId,
@@ -48,6 +51,7 @@ class Item extends HiveObject {
     this.isFrequent = false,
     DateTime? createdAt,
     DateTime? updatedAt,
+    this.identity,
   })  : tags = tags ?? [],
         createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();

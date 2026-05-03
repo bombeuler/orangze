@@ -153,6 +153,8 @@ class AppLocalizations {
       'selectItems': 'Select Items',
       'itemsCount': '{count} items',
       'selectedCount': '{count} selected',
+      'identities': 'Identities',
+      'identitiesHint': 'e.g. Me, Dad, Mom (comma separated)',
     },
     'zh': {
       'appTitle': 'Orangze',
@@ -289,6 +291,8 @@ class AppLocalizations {
       'selectItems': '选择物品',
       'itemsCount': '{count} 件物品',
       'selectedCount': '已选 {count} 件',
+      'identities': '身份管理',
+      'identitiesHint': '如：我, 爸爸, 妈妈（逗号分隔）',
     },
   };
 
@@ -431,6 +435,8 @@ class AppLocalizations {
   String get noLastUsed => _get('noLastUsed');
   String get batchMove => _get('batchMove');
   String get selectItems => _get('selectItems');
+  String get identities => _get('identities');
+  String get identitiesHint => _get('identitiesHint');
 
   String itemsCount(int count) {
     final template = _get('itemsCount');

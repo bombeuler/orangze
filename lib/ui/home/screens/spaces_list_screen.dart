@@ -26,79 +26,82 @@ class SpacesListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.spacesTitle),
-      ),
-      body: BlocBuilder<SpaceBloc, SpaceState>(
-        builder: (context, state) {
-          if (state is SpaceLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
+    return BlocBuilder<SettingsBloc, SettingsState>(
+      builder: (context, settingsState) {
+        final activeIdentity = settingsState is SettingsLoaded
+            ? settingsState.settings.activeIdentity
+            : null;
 
-          if (state is SpacesLoaded) {
-            if (state.spaces.isEmpty) {
-              return EmptyState(
-                icon: Icons.home_work_outlined,
-                message: l10n.noSpaces,
-                hint: l10n.noSpacesHint,
-              );
-            }
+        return Scaffold(
+          body: BlocBuilder<SpaceBloc, SpaceState>(
+            builder: (context, state) {
+              if (state is SpaceLoading) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-            return BlocBuilder<ItemBloc, ItemState>(
-              builder: (context, itemState) {
-                final items = itemState is ItemsLoaded ? itemState.items : <Item>[];
+              if (state is SpacesLoaded) {
+                if (state.spaces.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.home_work_outlined,
+                    message: l10n.noSpaces,
+                    hint: l10n.noSpacesHint,
+                  );
+                }
 
-                return BlocBuilder<LocationBloc, LocationState>(
-                  builder: (context, locState) {
-                    final locs =
-                        locState is LocationsLoaded ? locState.locations : <Location>[];
+                return BlocBuilder<ItemBloc, ItemState>(
+                  builder: (context, itemState) {
+                    var items = itemState is ItemsLoaded ? itemState.items : <Item>[];
+                    if (activeIdentity != null) {
+                      items = items.where((i) => i.identity == activeIdentity).toList();
+                    }
 
-                    return GridView.builder(
-                      padding: const EdgeInsets.all(10),
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 200,
-                        childAspectRatio: 0.85,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                      ),
-                      itemCount: state.spaces.length,
-                      itemBuilder: (context, index) {
-                        final space = state.spaces[index];
-                        final spaceLocIds =
-                            locs.where((l) => l.spaceId == space.id).map((l) => l.id).toSet();
-                        final count = items
-                            .where((i) => spaceLocIds.contains(i.locationId))
-                            .length;
+                    return BlocBuilder<LocationBloc, LocationState>(
+                      builder: (context, locState) {
+                        final locs = locState is LocationsLoaded ? locState.locations : <Location>[];
 
-                        return SpaceCard(
-                          space: space,
-                          itemCount: count,
-                          onTap: () =>
-                              context.push('/spaces/${space.id}'),
-                          onLongPress: () =>
-                              _showSpaceMenu(context, space),
+                        return GridView.builder(
+                          padding: const EdgeInsets.all(10),
+                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 200,
+                            childAspectRatio: 0.85,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                          ),
+                          itemCount: state.spaces.length,
+                          itemBuilder: (context, index) {
+                            final space = state.spaces[index];
+                            final spaceLocIds = locs.where((l) => l.spaceId == space.id).map((l) => l.id).toSet();
+                            final count = items.where((i) => spaceLocIds.contains(i.locationId)).length;
+
+                            return SpaceCard(
+                              space: space,
+                              itemCount: count,
+                              onTap: () => context.push('/spaces/${space.id}'),
+                              onLongPress: () => _showSpaceMenu(context, space),
+                            );
+                          },
                         );
                       },
                     );
                   },
                 );
-              },
-            );
-          }
+              }
 
-          if (state is SpaceError) {
-            return Center(child: Text(state.message));
-          }
+              if (state is SpaceError) {
+                return Center(child: Text(state.message));
+              }
 
-          return const SizedBox.shrink();
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push('/spaces/add'),
-        child: const Icon(Icons.add),
-      ),
+              return const SizedBox.shrink();
+            },
+          ),
+          floatingActionButton: FloatingActionButton(
+            heroTag: 'add_space',
+            key: const ValueKey('add_space_fab'),
+            onPressed: () => context.push('/spaces/add'),
+            child: const Icon(Icons.add),
+          ),
+        );
+      },
     );
   }
 

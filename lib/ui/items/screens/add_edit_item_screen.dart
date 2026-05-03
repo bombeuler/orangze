@@ -15,6 +15,8 @@ import '../../../bloc/tag/tag_bloc.dart';
 import '../../../bloc/tag/tag_state.dart';
 import '../../../bloc/quick_record/quick_record_bloc.dart';
 import '../../../bloc/quick_record/quick_record_event.dart';
+import '../../../bloc/settings/settings_bloc.dart';
+import '../../../bloc/settings/settings_state.dart';
 import '../../../data/models/item.dart';
 import '../../../data/models/location.dart';
 import '../../../data/models/space.dart';
@@ -48,6 +50,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   DateTime? _expiryDate;
   List<String> _selectedTagIds = [];
   String? _selectedLocationId;
+  String? _selectedIdentity;
   List<String> _imagePaths = [];
   late String _itemId; // Pre-generated for new items so photos can link to it
 
@@ -77,6 +80,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
               _expiryDate = item.expiryDate;
               _selectedTagIds = List.from(item.tags);
               _selectedLocationId = item.locationId;
+              _selectedIdentity = item.identity;
             });
           }
         }
@@ -91,12 +95,18 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
       });
     } else {
       _itemId = generateId();
-      // Load last used location from QuickRecordBloc
+      // Load last used location from QuickRecordBloc + active identity
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final qr = context.read<QuickRecordBloc>().state;
         if (qr.lastUsedLocationId != null && _selectedLocationId == null) {
           setState(() {
             _selectedLocationId = qr.lastUsedLocationId;
+          });
+        }
+        final settings = context.read<SettingsBloc>().state;
+        if (settings is SettingsLoaded && settings.settings.activeIdentity != null) {
+          setState(() {
+            _selectedIdentity = settings.settings.activeIdentity;
           });
         }
       });
@@ -313,6 +323,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
           item.tags = _selectedTagIds;
           item.expiryDate = _expiryDate;
           item.isFrequent = _isFrequent;
+          item.identity = _selectedIdentity;
           context.read<ItemBloc>().add(UpdateItem(item));
         }
       }
@@ -327,6 +338,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
               tags: _selectedTagIds,
               expiryDate: _expiryDate,
               isFrequent: _isFrequent,
+              identity: _selectedIdentity,
             ),
           );
       context.read<QuickRecordBloc>().add(SetLastUsedLocation(locationId));

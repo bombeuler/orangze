@@ -108,6 +108,7 @@ class SuiteDetailScreen extends StatelessWidget {
                                       expiryDate: item.expiryDate,
                                       tagNames: tagNames_,
                                       locationPath: locPath,
+                                      identityName: item.identity,
                                       onTap: () => context.push('/items/${item.id}'),
                                     );
                                   },

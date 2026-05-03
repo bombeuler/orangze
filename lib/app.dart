@@ -48,6 +48,7 @@ import 'ui/profile/screens/suite_detail_screen.dart';
 import 'ui/profile/screens/add_edit_suite_screen.dart';
 import 'ui/profile/screens/reminders_screen.dart';
 import 'ui/profile/screens/backup_screen.dart';
+import 'ui/profile/screens/identities_screen.dart';
 import 'ui/profile/screens/settings_screen.dart';
 
 class OrangzeApp extends StatelessWidget {
@@ -76,7 +77,7 @@ class OrangzeApp extends StatelessWidget {
       ],
       child: MultiBlocProvider(
         providers: [
-          BlocProvider(create: (_) => SettingsBloc(settingsRepo)..add(LoadSettings())),
+          BlocProvider(create: (_) => SettingsBloc(settingsRepo, spaceRepo)..add(LoadSettings())),
           BlocProvider(create: (_) => SpaceBloc(spaceRepo, locationRepo, itemRepo, settingsRepo)..add(LoadSpaces())),
           BlocProvider(create: (_) => LocationBloc(locationRepo, itemRepo, settingsRepo)..add(LoadLocations())),
           BlocProvider(create: (_) => ItemBloc(itemRepo, locationRepo, suiteRepo)..add(LoadItems())),
@@ -89,18 +90,22 @@ class OrangzeApp extends StatelessWidget {
           builder: (context, state) {
             ThemeMode themeMode = ThemeMode.system;
             Locale locale = const Locale('zh');
+            int themeColorIndex = 0;
 
             if (state is SettingsLoaded) {
               themeMode = ThemeMode.values.elementAt(state.settings.themeMode.clamp(0, 2));
+              themeColorIndex = state.settings.themeColorIndex.clamp(0, AppTheme.palettes.length - 1);
               if (state.settings.locale != null) {
                 locale = Locale(state.settings.locale!);
               }
             }
 
+            final seed = AppTheme.seedColor(themeColorIndex);
+
             return MaterialApp.router(
               title: 'Orangze',
-              theme: AppTheme.light(),
-              darkTheme: AppTheme.dark(),
+              theme: AppTheme.light(seedColor: seed),
+              darkTheme: AppTheme.dark(seedColor: seed),
               themeMode: themeMode,
               locale: locale,
               localizationsDelegates: const [
@@ -125,6 +130,10 @@ class OrangzeApp extends StatelessWidget {
     return GoRouter(
       initialLocation: '/spaces',
       routes: [
+        GoRoute(
+          path: '/identities',
+          builder: (_, __) => const IdentitiesScreen(),
+        ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) =>
               MainShell(navigationShell: navigationShell),

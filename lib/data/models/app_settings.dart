@@ -19,12 +19,24 @@ class AppSettings extends HiveObject {
   @HiveField(3)
   String? locale; // 'en' or 'zh'
 
+  @HiveField(4)
+  List<String> identities;
+
+  @HiveField(5)
+  String? activeIdentity;
+
+  @HiveField(6)
+  int themeColorIndex; // palette index, 0-7
+
   AppSettings({
     this.themeMode = 0,
     this.defaultSpaceId,
     this.lastUsedLocationId,
     this.locale,
-  });
+    List<String>? identities,
+    this.activeIdentity,
+    this.themeColorIndex = 0,
+  }) : identities = identities ?? ['\u6211']; // 我
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => _$AppSettingsFromJson(json);
   Map<String, dynamic> toJson() => _$AppSettingsToJson(this);

@@ -113,6 +113,20 @@ class ItemDetailScreen extends StatelessWidget {
 
                   const SizedBox(height: 16),
 
+                  // Identity
+                  if (item.identity != null) ...[
+                    Row(
+                      children: [
+                        const Icon(Icons.person_outline, size: 18, color: Colors.grey),
+                        const SizedBox(width: 4),
+                        Text(item.identity!,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.outline)),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
                   // Location path
                   _LocationPathBuilder(locationId: item.locationId),
                   const SizedBox(height: 16),

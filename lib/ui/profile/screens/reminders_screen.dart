@@ -174,7 +174,9 @@ class _ReminderTile extends StatelessWidget {
           reminder.isCompleted
               ? Icons.check_circle
               : Icons.notifications_active,
-          color: reminder.isCompleted ? Colors.green : Colors.orange,
+          color: reminder.isCompleted
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.tertiary,
         ),
         title: Text(
           reminder.title,

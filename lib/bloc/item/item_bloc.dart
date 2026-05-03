@@ -43,6 +43,7 @@ class ItemBloc extends Bloc<ItemEvent, ItemState> {
       tags: event.tags,
       expiryDate: event.expiryDate,
       isFrequent: event.isFrequent,
+      identity: event.identity,
     );
     await _repo.save(item);
     add(LoadItems());

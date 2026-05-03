@@ -34,4 +34,22 @@ class SettingsRepository {
     settings.lastUsedLocationId = locationId;
     await save(settings);
   }
+
+  Future<void> updateIdentities(List<String> identities) async {
+    final settings = get() ?? AppSettings();
+    settings.identities = identities;
+    await save(settings);
+  }
+
+  Future<void> updateActiveIdentity(String? identity) async {
+    final settings = get() ?? AppSettings();
+    settings.activeIdentity = identity;
+    await save(settings);
+  }
+
+  Future<void> updateThemeColor(int index) async {
+    final settings = get() ?? AppSettings();
+    settings.themeColorIndex = index;
+    await save(settings);
+  }
 }

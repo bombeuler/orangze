@@ -10,6 +10,7 @@ class ItemCard extends StatelessWidget {
   final DateTime? expiryDate;
   final List<String>? tagNames;
   final String? locationPath;
+  final String? identityName;
   final VoidCallback onTap;
 
   const ItemCard({
@@ -21,6 +22,7 @@ class ItemCard extends StatelessWidget {
     this.expiryDate,
     this.tagNames,
     this.locationPath,
+    this.identityName,
     required this.onTap,
   });
 
@@ -45,41 +47,78 @@ class ItemCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Photo
+              // Photo or placeholder
               if (hasPhoto)
+                ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: AspectRatio(
+                      aspectRatio: 1.2,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.file(File(images.first.filePath), fit: BoxFit.cover),
+                          if (images.length > 1)
+                            Positioned(
+                              top: 6, right: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                    color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+                                child: Text('+${images.length - 1}',
+                                    style: const TextStyle(color: Colors.white, fontSize: 10)),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ]
+              else ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    height: 120,
-                    width: double.infinity,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.file(File(images.first.filePath), fit: BoxFit.cover),
-                        if (images.length > 1)
-                          Positioned(
-                            top: 6, right: 6,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(
-                                  color: Colors.black54, borderRadius: BorderRadius.circular(8)),
-                              child: Text('+${images.length - 1}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 10)),
-                            ),
-                          ),
-                      ],
+                  child: AspectRatio(
+                    aspectRatio: 1.2,
+                    child: Container(
+                      color: colors.primaryContainer.withAlpha(60),
+                      child: Center(
+                        child: Icon(
+                          Icons.inventory_2_outlined,
+                          size: 32,
+                          color: colors.primary.withAlpha(100),
+                        ),
+                      ),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+
+              // Identity chip
+              if (identityName != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer.withAlpha(120),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          identityName!,
+                          style: TextStyle(fontSize: 9, color: colors.onPrimaryContainer),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
               // Name + badges
-              Padding(
-                padding: EdgeInsets.only(top: hasPhoto ? 6 : 0),
-                child: Row(
-                  children: [
-                    if (!hasPhoto)
-                      Icon(Icons.inventory_2_outlined, size: 16, color: colors.primary),
-                    if (!hasPhoto) const SizedBox(width: 6),
+              Row(
+                children: [
                     Expanded(
                       child: Text(name,
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
@@ -90,18 +129,17 @@ class ItemCard extends StatelessWidget {
                           style: TextStyle(fontSize: 11, color: colors.outline, fontWeight: FontWeight.w500)),
                     if (isFrequent) ...[
                       const SizedBox(width: 3),
-                      Icon(Icons.star_rounded, size: 14, color: Colors.amber[700]),
+                      Icon(Icons.star_rounded, size: 14, color: colors.tertiary),
                     ],
                     if (expiryDate != null) ...[
                       const SizedBox(width: 3),
                       Icon(
                         expiryDate!.isBefore(DateTime.now()) ? Icons.error_outline : Icons.schedule,
                         size: 14,
-                        color: expiryDate!.isBefore(DateTime.now()) ? colors.error : Colors.orange[300],
+                        color: expiryDate!.isBefore(DateTime.now()) ? colors.error : colors.tertiary,
                       ),
                     ],
                   ],
-                ),
               ),
 
               if (tagNames != null && tagNames!.isNotEmpty) ...[

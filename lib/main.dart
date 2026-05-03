@@ -3,6 +3,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'app.dart';
 import 'core/constants/hive_constants.dart';
+import 'core/theme/app_theme.dart';
 import 'core/utils/id_generator.dart';
 import 'data/models/space.dart';
 import 'data/models/location.dart';
@@ -53,15 +54,23 @@ Future<void> _ensureDefaultSpace() async {
   if (settings == null) return;
 
   final existingDefaultId = settings.defaultSpaceId;
-  if (existingDefaultId != null && spaceRepo.getById(existingDefaultId) != null) {
-    return;
+  final spaceColor = AppTheme.seedColor(settings.themeColorIndex).value;
+
+  if (existingDefaultId != null) {
+    final existing = spaceRepo.getById(existingDefaultId);
+    if (existing != null) {
+      existing.icon = Icons.home.codePoint;
+      existing.color = spaceColor;
+      await spaceRepo.save(existing);
+      return;
+    }
   }
 
   final defaultSpace = Space(
     id: generateId(),
     name: '\u9ED8\u8BA4\u7A7A\u95F4', // 默认空间
     icon: Icons.home.codePoint,
-    color: 0xFF6750A4,
+    color: spaceColor,
   );
   await spaceRepo.save(defaultSpace);
 

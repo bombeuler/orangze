@@ -10,6 +10,8 @@ import '../../../../bloc/space/space_bloc.dart';
 import '../../../../bloc/space/space_state.dart';
 import '../../../../bloc/item/item_bloc.dart';
 import '../../../../bloc/item/item_state.dart';
+import '../../../../bloc/settings/settings_bloc.dart';
+import '../../../../bloc/settings/settings_state.dart';
 import '../../../../data/models/location.dart';
 import '../../../../data/models/item.dart';
 import '../../../../l10n/l10n.dart';
@@ -34,50 +36,61 @@ class _LocationTreeScreenState extends State<LocationTreeScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return BlocBuilder<LocationBloc, LocationState>(
-      builder: (context, locState) {
-        if (locState is! LocationsLoaded) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
-        final allLocs = locState.locations.where((l) => l.spaceId == widget.spaceId).toList();
-        String? parentFilter = widget.parentId;
-        final visibleLocs = allLocs.where((l) {
-          if (parentFilter == null) return l.parentId == null;
-          return l.parentId == parentFilter;
-        }).toList();
+    return BlocBuilder<SettingsBloc, SettingsState>(
+      builder: (context, settingsState) {
+        final activeIdentity = settingsState is SettingsLoaded
+            ? settingsState.settings.activeIdentity
+            : null;
 
-        return Scaffold(
-          appBar: AppBar(title: Text(_buildTitle(allLocs, parentFilter))),
-          body: BlocBuilder<ItemBloc, ItemState>(
-            builder: (context, itemState) {
-              final items = itemState is ItemsLoaded ? itemState.items : <Item>[];
-              if (visibleLocs.isEmpty) {
-                return EmptyState(icon: Icons.folder_open_outlined, message: l10n.noLocations);
-              }
-              return GridView.builder(
-                padding: const EdgeInsets.all(10),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 200, childAspectRatio: 0.85,
-                  crossAxisSpacing: 10, mainAxisSpacing: 10,
-                ),
-                itemCount: visibleLocs.length,
-                itemBuilder: (_, index) {
-                  final loc = visibleLocs[index];
-                  final hasChildren = allLocs.where((l) => l.parentId == loc.id).isNotEmpty;
-                  final count = _countRecursive(loc.id, allLocs, items);
-                  return _LocationCard(
-                    location: loc, hasChildren: hasChildren, itemCount: count,
-                    onTap: () => context.push('/spaces/${widget.spaceId}/${loc.id}'),
-                    onLongPress: () => _showMenu(loc),
+        return BlocBuilder<LocationBloc, LocationState>(
+          builder: (context, locState) {
+            if (locState is! LocationsLoaded) {
+              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            }
+            final allLocs = locState.locations.where((l) => l.spaceId == widget.spaceId).toList();
+            String? parentFilter = widget.parentId;
+            final visibleLocs = allLocs.where((l) {
+              if (parentFilter == null) return l.parentId == null;
+              return l.parentId == parentFilter;
+            }).toList();
+
+            return Scaffold(
+              appBar: AppBar(title: Text(_buildTitle(allLocs, parentFilter))),
+              body: BlocBuilder<ItemBloc, ItemState>(
+                builder: (context, itemState) {
+                  var allItems = itemState is ItemsLoaded ? itemState.items : <Item>[];
+                  if (activeIdentity != null) {
+                    allItems = allItems.where((i) => i.identity == activeIdentity).toList();
+                  }
+                  if (visibleLocs.isEmpty) {
+                    return EmptyState(icon: Icons.folder_open_outlined, message: l10n.noLocations);
+                  }
+                  return GridView.builder(
+                    padding: const EdgeInsets.all(10),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 200, childAspectRatio: 0.85,
+                      crossAxisSpacing: 10, mainAxisSpacing: 10,
+                    ),
+                    itemCount: visibleLocs.length,
+                    itemBuilder: (_, index) {
+                      final loc = visibleLocs[index];
+                      final hasChildren = allLocs.where((l) => l.parentId == loc.id).isNotEmpty;
+                      final count = _countRecursive(loc.id, allLocs, allItems);
+                      return _LocationCard(
+                        location: loc, hasChildren: hasChildren, itemCount: count,
+                        onTap: () => context.push('/spaces/${widget.spaceId}/${loc.id}'),
+                        onLongPress: () => _showMenu(loc),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () => context.push('/spaces/${widget.spaceId}/locations/add'),
-            child: const Icon(Icons.add),
-          ),
+              ),
+              floatingActionButton: FloatingActionButton(
+                onPressed: () => context.push('/spaces/${widget.spaceId}/locations/add'),
+                child: const Icon(Icons.add),
+              ),
+            );
+          },
         );
       },
     );

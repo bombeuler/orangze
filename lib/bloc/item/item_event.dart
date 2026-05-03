@@ -19,6 +19,7 @@ class AddItem extends ItemEvent {
   final List<String> tags;
   final DateTime? expiryDate;
   final bool isFrequent;
+  final String? identity;
 
   AddItem({
     this.id,
@@ -29,6 +30,7 @@ class AddItem extends ItemEvent {
     this.tags = const [],
     this.expiryDate,
     this.isFrequent = false,
+    this.identity,
   });
 }
 

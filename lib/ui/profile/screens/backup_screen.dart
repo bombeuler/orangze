@@ -266,7 +266,7 @@ class _BackupScreenState extends State<BackupScreen> {
               _metaRow('File size', _formatSize(meta.fileSize)),
               const SizedBox(height: 12),
               Text('This will replace all current data.',
-                  style: TextStyle(color: Colors.red[700], fontWeight: FontWeight.w500)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w500)),
             ],
           ),
           actions: [

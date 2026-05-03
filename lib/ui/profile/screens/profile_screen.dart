@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../l10n/l10n.dart';
 import 'package:go_router/go_router.dart';
+import '../../../l10n/l10n.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -9,7 +9,6 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.tabProfile)),
       body: ListView(
         children: [
           ListTile(
