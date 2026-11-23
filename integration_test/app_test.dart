@@ -96,7 +96,9 @@ void main() {
     await tester.tap(find.text(secondLocationName));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('item_add_tag_button')));
+    final addTagButton = find.byKey(const ValueKey('item_add_tag_button'));
+    await tester.ensureVisible(addTagButton);
+    await tester.tap(addTagButton);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('item_new_tag_name_field')),
@@ -108,7 +110,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(tagName), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('item_category_selector')));
+    final categorySelector = find.byKey(
+      const ValueKey('item_category_selector'),
+    );
+    await tester.ensureVisible(categorySelector);
+    await tester.tap(categorySelector);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('item_create_category_button')));
     await tester.pumpAndSettle();
@@ -122,7 +128,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(categoryName), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('item_save_button')));
+    final saveButton = find.byKey(const ValueKey('item_save_button'));
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(find.text(itemName), findsOneWidget);
@@ -155,7 +163,11 @@ void main() {
       find.byKey(const ValueKey('item_quantity_field')),
       '0',
     );
-    await tester.tap(find.byKey(const ValueKey('item_save_button')));
+    final invalidItemSaveButton = find.byKey(
+      const ValueKey('item_save_button'),
+    );
+    await tester.ensureVisible(invalidItemSaveButton);
+    await tester.tap(invalidItemSaveButton);
     await tester.pumpAndSettle();
 
     expect(
