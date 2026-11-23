@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../bloc/tag/tag_bloc.dart';
 import '../../../bloc/tag/tag_event.dart';
 import '../../../bloc/tag/tag_state.dart';
-import '../../../data/models/tag.dart';
+import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/color_picker.dart';
@@ -24,45 +24,60 @@ class TagsListScreen extends StatelessWidget {
         builder: (context, state) {
           if (state is TagsLoaded) {
             if (state.tags.isEmpty) {
-              return const EmptyState(
+              return EmptyState(
                 icon: Icons.label_outline,
-                message: 'No tags yet',
-                hint: 'Tap + to create a tag',
+                message: l10n.noTags,
+                hint: l10n.noTagsHint,
+                actionLabel: l10n.addTag,
+                onAction: () => context.push('/profile/tags/add'),
               );
             }
 
+            final tags = List.of(state.tags)
+              ..sort(
+                (left, right) => compareNames(
+                  leftName: left.name,
+                  leftId: left.id,
+                  rightName: right.name,
+                  rightId: right.id,
+                ),
+              );
             return ListView.builder(
-              padding: const EdgeInsets.all(8),
-              itemCount: state.tags.length,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              itemCount: tags.length,
               itemBuilder: (context, index) {
-                final tag = state.tags[index];
-                return ListTile(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Color(tag.color).withAlpha(30),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Center(
-                      child: Text(
-                        tag.name.isNotEmpty ? tag.name[0] : '?',
-                        style: TextStyle(color: Color(tag.color), fontWeight: FontWeight.bold),
+                final tag = tags[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
                       ),
-                    ),
-                  ),
-                  title: Text(tag.name),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit, size: 20),
-                        onPressed: () =>
-                            context.push('/profile/tags/${tag.id}/edit'),
+                      leading: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Color(tag.color).withAlpha(30),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          Icons.label_outline,
+                          color: Color(tag.color),
+                        ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.delete, size: 20, color: Colors.red),
-                        onPressed: () async {
+                      title: Text(
+                        tag.name,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      trailing: PopupMenuButton<String>(
+                        tooltip: l10n.moreOptions,
+                        onSelected: (action) async {
+                          if (action == 'edit') {
+                            context.push('/profile/tags/${tag.id}/edit');
+                            return;
+                          }
                           final confirmed = await showConfirmDialog(
                             context,
                             title: l10n.deleteTag,
@@ -73,8 +88,23 @@ class TagsListScreen extends StatelessWidget {
                             context.read<TagBloc>().add(DeleteTag(tag.id));
                           }
                         },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text(l10n.editTag),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text(
+                              l10n.deleteTag,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 );
               },
@@ -83,9 +113,10 @@ class TagsListScreen extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         },
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/profile/tags/add'),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: Text(l10n.addTag),
       ),
     );
   }
@@ -115,9 +146,7 @@ class _AddEditTagScreenState extends State<AddEditTagScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final state = context.read<TagBloc>().state;
         if (state is TagsLoaded) {
-          final tag = state.tags
-              .where((t) => t.id == widget.tagId)
-              .firstOrNull;
+          final tag = state.tags.where((t) => t.id == widget.tagId).firstOrNull;
           if (tag != null) {
             _nameController.text = tag.name;
             setState(() => _selectedColor = tag.color);
@@ -140,12 +169,7 @@ class _AddEditTagScreenState extends State<AddEditTagScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? l10n.editTag : l10n.addTag),
-        actions: [
-          TextButton(
-            onPressed: _save,
-            child: Text(l10n.save),
-          ),
-        ],
+        actions: [FilledButton(onPressed: _save, child: Text(l10n.save))],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -162,11 +186,15 @@ class _AddEditTagScreenState extends State<AddEditTagScreen> {
               autofocus: !isEditing,
             ),
             const SizedBox(height: 24),
-            Text(l10n.selectColor, style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              l10n.selectColor,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             const SizedBox(height: 8),
             ColorPicker(
               selectedColor: _selectedColor,
-              onColorSelected: (color) => setState(() => _selectedColor = color),
+              onColorSelected: (color) =>
+                  setState(() => _selectedColor = color),
             ),
           ],
         ),
@@ -181,9 +209,7 @@ class _AddEditTagScreenState extends State<AddEditTagScreen> {
     if (isEditing) {
       final state = context.read<TagBloc>().state;
       if (state is TagsLoaded) {
-        final tag = state.tags
-            .where((t) => t.id == widget.tagId)
-            .firstOrNull;
+        final tag = state.tags.where((t) => t.id == widget.tagId).firstOrNull;
         if (tag != null) {
           tag.name = name;
           tag.color = _selectedColor;

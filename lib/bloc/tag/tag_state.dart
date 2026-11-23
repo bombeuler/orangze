@@ -12,6 +12,8 @@ class TagsLoaded extends TagState {
   TagsLoaded(this.tags);
 }
 
+class TagChanged extends TagState {}
+
 class TagError extends TagState {
   final String message;
 

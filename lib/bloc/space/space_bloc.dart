@@ -38,24 +38,48 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
   }
 
   Future<void> _onAddSpace(AddSpace event, Emitter<SpaceState> emit) async {
-    final space = Space(
-      id: generateId(),
-      name: event.name,
-      icon: event.icon,
-      color: event.color,
-      photoPath: event.photoPath,
-    );
-    await _spaceRepo.save(space);
-    add(LoadSpaces());
+    try {
+      final space = Space(
+        id: generateId(),
+        name: event.name,
+        icon: event.icon,
+        color: event.color,
+        photoPath: event.photoPath,
+      );
+      await _spaceRepo.save(space);
+      await _locationRepo.save(
+        Location(
+          id: generateId(),
+          spaceId: space.id,
+          name: '未归类',
+          sortOrder: 0,
+        ),
+      );
+      emit(SpaceSaved());
+      add(LoadSpaces());
+    } catch (e) {
+      emit(SpaceError(e.toString()));
+    }
   }
 
-  Future<void> _onUpdateSpace(UpdateSpace event, Emitter<SpaceState> emit) async {
-    event.space.updatedAt = DateTime.now();
-    await _spaceRepo.save(event.space);
-    add(LoadSpaces());
+  Future<void> _onUpdateSpace(
+    UpdateSpace event,
+    Emitter<SpaceState> emit,
+  ) async {
+    try {
+      event.space.updatedAt = DateTime.now();
+      await _spaceRepo.save(event.space);
+      emit(SpaceSaved());
+      add(LoadSpaces());
+    } catch (e) {
+      emit(SpaceError(e.toString()));
+    }
   }
 
-  Future<void> _onDeleteSpace(DeleteSpace event, Emitter<SpaceState> emit) async {
+  Future<void> _onDeleteSpace(
+    DeleteSpace event,
+    Emitter<SpaceState> emit,
+  ) async {
     final settings = _settingsRepo.get();
     final defaultSpaceId = settings?.defaultSpaceId;
 
@@ -65,29 +89,36 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
       return;
     }
 
-    if (defaultSpaceId != null) {
-      final rootLocs = _locationRepo.getRootLocations(defaultSpaceId);
-      Location? targetLoc;
-      if (rootLocs.isNotEmpty) {
-        targetLoc = rootLocs.first;
-      }
-
-      if (targetLoc != null) {
-        final locations = _locationRepo.getBySpaceId(event.id);
-        final allItemIds = <String>[];
-        for (final loc in locations) {
-          for (final item in _itemRepo.getByLocationId(loc.id)) {
-            allItemIds.add(item.id);
-          }
-        }
-
-        if (allItemIds.isNotEmpty) {
-          await _itemRepo.moveItems(allItemIds, targetLoc.id);
-        }
-      }
-
-      await _locationRepo.deleteBySpaceId(event.id);
+    if (defaultSpaceId == null) {
+      emit(SpaceError('A default space is required before deleting a space'));
+      add(LoadSpaces());
+      return;
     }
+
+    final defaultLocations = _locationRepo.getBySpaceId(defaultSpaceId);
+    if (defaultLocations.isEmpty) {
+      emit(
+        SpaceError(
+          'A destination location is required before deleting a space',
+        ),
+      );
+      add(LoadSpaces());
+      return;
+    }
+
+    final targetLoc = defaultLocations.first;
+    final locations = _locationRepo.getBySpaceId(event.id);
+    final allItemIds = <String>[];
+    for (final loc in locations) {
+      for (final item in _itemRepo.getByLocationId(loc.id)) {
+        allItemIds.add(item.id);
+      }
+    }
+
+    if (allItemIds.isNotEmpty) {
+      await _itemRepo.moveItems(allItemIds, targetLoc.id);
+    }
+    await _locationRepo.deleteBySpaceId(event.id);
 
     await _spaceRepo.delete(event.id);
     add(LoadSpaces());

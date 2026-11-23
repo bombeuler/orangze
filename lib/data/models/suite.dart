@@ -25,16 +25,20 @@ class Suite extends HiveObject {
   @HiveField(5)
   DateTime updatedAt;
 
+  @HiveField(6)
+  String identity;
+
   Suite({
     required this.id,
     required this.name,
     List<String>? memberItemIds,
     this.coverItemId,
+    this.identity = '',
     DateTime? createdAt,
     DateTime? updatedAt,
-  })  : memberItemIds = memberItemIds ?? [],
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
+  }) : memberItemIds = memberItemIds ?? [],
+       createdAt = createdAt ?? DateTime.now(),
+       updatedAt = updatedAt ?? DateTime.now();
 
   factory Suite.fromJson(Map<String, dynamic> json) => _$SuiteFromJson(json);
   Map<String, dynamic> toJson() => _$SuiteToJson(this);

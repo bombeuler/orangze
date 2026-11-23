@@ -28,13 +28,14 @@ class ItemAdapter extends TypeAdapter<Item> {
       createdAt: fields[8] as DateTime?,
       updatedAt: fields[9] as DateTime?,
       identity: fields[10] as String?,
+      categoryId: fields[11] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Item obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(12)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -56,7 +57,9 @@ class ItemAdapter extends TypeAdapter<Item> {
       ..writeByte(9)
       ..write(obj.updatedAt)
       ..writeByte(10)
-      ..write(obj.identity);
+      ..write(obj.identity)
+      ..writeByte(11)
+      ..write(obj.categoryId);
   }
 
   @override
@@ -92,6 +95,7 @@ Item _$ItemFromJson(Map<String, dynamic> json) => Item(
           ? null
           : DateTime.parse(json['updatedAt'] as String),
       identity: json['identity'] as String?,
+      categoryId: json['categoryId'] as String?,
     );
 
 Map<String, dynamic> _$ItemToJson(Item instance) => <String, dynamic>{
@@ -106,4 +110,5 @@ Map<String, dynamic> _$ItemToJson(Item instance) => <String, dynamic>{
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt.toIso8601String(),
       'identity': instance.identity,
+      'categoryId': instance.categoryId,
     };

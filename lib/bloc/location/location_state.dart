@@ -17,3 +17,5 @@ class LocationError extends LocationState {
 
   LocationError(this.message);
 }
+
+class LocationSaved extends LocationState {}

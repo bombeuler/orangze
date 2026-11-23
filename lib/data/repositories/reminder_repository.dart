@@ -25,4 +25,17 @@ class ReminderRepository {
       await _box.put(id, reminder);
     }
   }
+
+  /// Keeps reminder history when its referenced inventory item is removed.
+  Future<void> detachItems(Iterable<String> itemIds) async {
+    final ids = itemIds.toSet();
+    if (ids.isEmpty) return;
+    final changed = <String, Reminder>{};
+    for (final reminder in _box.values) {
+      if (!ids.contains(reminder.itemId)) continue;
+      reminder.itemId = null;
+      changed[reminder.id] = reminder;
+    }
+    if (changed.isNotEmpty) await _box.putAll(changed);
+  }
 }

@@ -20,6 +20,10 @@ import '../../../bloc/suite/suite_state.dart';
 import '../../../bloc/reminder/reminder_bloc.dart';
 import '../../../bloc/reminder/reminder_event.dart';
 import '../../../bloc/reminder/reminder_state.dart';
+import '../../../bloc/category/category_bloc.dart';
+import '../../../bloc/category/category_event.dart';
+import '../../../bloc/settings/settings_bloc.dart';
+import '../../../bloc/settings/settings_event.dart';
 import '../../../data/services/backup_service.dart';
 import '../../../l10n/l10n.dart';
 
@@ -43,20 +47,24 @@ class _BackupScreenState extends State<BackupScreen> {
       appBar: AppBar(title: Text(l10n.backup)),
       body: BlocBuilder<SpaceBloc, SpaceState>(
         builder: (context, spaceState) {
-          final spCount =
-              spaceState is SpacesLoaded ? spaceState.spaces.length : 0;
+          final spCount = spaceState is SpacesLoaded
+              ? spaceState.spaces.length
+              : 0;
           return BlocBuilder<LocationBloc, LocationState>(
             builder: (context, locState) {
-              final locCount =
-                  locState is LocationsLoaded ? locState.locations.length : 0;
+              final locCount = locState is LocationsLoaded
+                  ? locState.locations.length
+                  : 0;
               return BlocBuilder<ItemBloc, ItemState>(
                 builder: (context, itemState) {
-                  final itemCount =
-                      itemState is ItemsLoaded ? itemState.items.length : 0;
+                  final itemCount = itemState is ItemsLoaded
+                      ? itemState.items.length
+                      : 0;
                   return BlocBuilder<TagBloc, TagState>(
                     builder: (context, tagState) {
-                      final tagCount =
-                          tagState is TagsLoaded ? tagState.tags.length : 0;
+                      final tagCount = tagState is TagsLoaded
+                          ? tagState.tags.length
+                          : 0;
                       return BlocBuilder<SuiteBloc, SuiteState>(
                         builder: (context, suiteState) {
                           final suiteCount = suiteState is SuitesLoaded
@@ -69,15 +77,16 @@ class _BackupScreenState extends State<BackupScreen> {
                                   : 0;
 
                               return _buildContent(
-                                  context,
-                                  l10n,
-                                  backupService,
-                                  spCount,
-                                  locCount,
-                                  itemCount,
-                                  tagCount,
-                                  suiteCount,
-                                  remCount);
+                                context,
+                                l10n,
+                                backupService,
+                                spCount,
+                                locCount,
+                                itemCount,
+                                tagCount,
+                                suiteCount,
+                                remCount,
+                              );
                             },
                           );
                         },
@@ -97,94 +106,112 @@ class _BackupScreenState extends State<BackupScreen> {
     BuildContext context,
     AppLocalizations l10n,
     BackupService backupService,
-    int sp, int loc, int item, int tag, int suite, int rem,
+    int sp,
+    int loc,
+    int item,
+    int tag,
+    int suite,
+    int rem,
   ) {
     final schema = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          // Summary card
-          Container(
-            width: double.infinity,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        Text(
+          l10n.backupOverview,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: schema.primaryContainer.withAlpha(60),
-              borderRadius: BorderRadius.circular(14),
-            ),
             child: Column(
               children: [
-                Icon(Icons.inventory_2, size: 32, color: schema.primary),
-                const SizedBox(height: 8),
-                Text('Data Summary',
-                    style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 20, runSpacing: 8,
-                  alignment: WrapAlignment.center,
+                Row(
                   children: [
-                    _statChip(Icons.home, '$sp spaces'),
-                    _statChip(Icons.folder, '$loc locations'),
-                    _statChip(Icons.inventory_2, '$item items'),
-                    _statChip(Icons.label, '$tag tags'),
-                    _statChip(Icons.widgets, '$suite suites'),
-                    _statChip(Icons.notifications, '$rem reminders'),
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: schema.primaryContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        color: schema.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        l10n.backupContents,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [
+                    _statChip(Icons.home_outlined, '$sp ${l10n.spacesTitle}'),
+                    _statChip(Icons.folder_outlined, '$loc ${l10n.locations}'),
+                    _statChip(
+                      Icons.inventory_2_outlined,
+                      '$item ${l10n.items}',
+                    ),
+                    _statChip(Icons.label_outline, '$tag ${l10n.tags}'),
+                    _statChip(Icons.widgets_outlined, '$suite ${l10n.suites}'),
+                    _statChip(
+                      Icons.notifications_outlined,
+                      '$rem ${l10n.reminders}',
+                    ),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-
-          // Progress bar
-          if (_inProgress) ...[
-            LinearProgressIndicator(value: _progressValue),
-            const SizedBox(height: 8),
-            Text(_progressText,
-                style: TextStyle(fontSize: 13, color: schema.outline)),
-            const SizedBox(height: 16),
-          ],
-
-          const Spacer(),
-
-          // Export button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _inProgress
-                  ? null
-                  : () => _export(context, backupService),
-              icon: const Icon(Icons.upload),
-              label: Text(l10n.exportData),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Import button
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _inProgress
-                  ? null
-                  : () => _import(context, backupService),
-              icon: const Icon(Icons.download),
-              label: Text(l10n.importData),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+        ),
+        const SizedBox(height: 28),
+        if (_inProgress) ...[
+          Card(
+            color: schema.secondaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _progressText,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 12),
+                  LinearProgressIndicator(value: _progressValue),
+                ],
               ),
             ),
           ),
           const SizedBox(height: 20),
         ],
-      ),
+        _BackupActionCard(
+          icon: Icons.file_upload_outlined,
+          title: l10n.exportData,
+          description: l10n.exportBackupDescription,
+          buttonLabel: l10n.exportData,
+          onPressed: _inProgress ? null : () => _export(backupService),
+        ),
+        const SizedBox(height: 12),
+        _BackupActionCard(
+          icon: Icons.restore_outlined,
+          title: l10n.importData,
+          description: l10n.importBackupDescription,
+          buttonLabel: l10n.importData,
+          destructive: true,
+          onPressed: _inProgress ? null : () => _import(backupService),
+        ),
+      ],
     );
   }
 
@@ -192,123 +219,179 @@ class _BackupScreenState extends State<BackupScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Theme.of(context).colorScheme.outline),
+        Icon(
+          icon,
+          size: 15,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
         const SizedBox(width: 4),
-        Text(label,
-            style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.outline)),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }
 
-  Future<void> _export(BuildContext context, BackupService svc) async {
+  Future<void> _export(BackupService svc) async {
     setState(() {
       _inProgress = true;
-      _progressText = 'Preparing...';
+      _progressText = AppLocalizations.of(context).preparingBackup;
       _progressValue = 0;
     });
 
     final result = await svc.export(
       onProgress: (step, prog) {
-        if (mounted) setState(() { _progressText = step; _progressValue = prog; });
+        if (mounted) {
+          setState(() {
+            _progressText = step;
+            _progressValue = prog;
+          });
+        }
       },
     );
 
-    if (mounted) {
-      setState(() { _inProgress = false; });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.success
-            ? '${AppLocalizations.of(context).exportSuccess}: ${result.filePath ?? ''}'
-            : '${AppLocalizations.of(context).exportFailed}: ${result.message ?? ''}')),
-      );
-    }
+    if (!mounted) return;
+    setState(() => _inProgress = false);
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.success
+              ? l10n.exportSuccess
+              : '${l10n.exportFailed}: ${result.message ?? ''}',
+        ),
+      ),
+    );
   }
 
-  Future<void> _import(BuildContext context, BackupService svc) async {
-    final l10n = AppLocalizations.of(context);
-
+  Future<void> _import(BackupService svc) async {
     // First, pick file and preview
-    final result = await FilePicker.platform.pickFiles(type: FileType.any);
-    if (result == null || result.files.isEmpty || result.files.first.path == null) return;
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['orangze', 'zip'],
+    );
+    if (result == null ||
+        result.files.isEmpty ||
+        result.files.first.path == null) {
+      return;
+    }
 
     final filePath = result.files.first.path!;
 
     // Preview
     final meta = await svc.preview(filePath);
-    if (meta == null && mounted) {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    if (meta == null) {
+      final reason = svc.lastPreviewError;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.importFailed)),
+        SnackBar(
+          content: Text(
+            reason == null
+                ? l10n.importFailed
+                : '${l10n.importFailed}: $reason',
+          ),
+        ),
       );
       return;
     }
 
-    if (mounted) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l10n.importData),
-          content: Column(
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.importData),
+        content: SingleChildScrollView(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _metaRow('Version', meta!.version),
-              _metaRow('Exported', meta.exportedAt.substring(0, 16).replaceAll('T', ' ')),
+              _metaRow(l10n.version, meta.version),
+              _metaRow(
+                l10n.backupExportedAt,
+                _formatExportedAt(meta.exportedAt),
+              ),
               const SizedBox(height: 8),
-              Wrap(spacing: 16, runSpacing: 4, children: [
-                _metaRow('Spaces', '${meta.spaceCount}'),
-                _metaRow('Locations', '${meta.locationCount}'),
-                _metaRow('Items', '${meta.itemCount}'),
-                _metaRow('Images', '${meta.imageCount}'),
-                _metaRow('Tags', '${meta.tagCount}'),
-                _metaRow('Suites', '${meta.suiteCount}'),
-                _metaRow('Reminders', '${meta.reminderCount}'),
-              ]),
+              Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                children: [
+                  _metaRow(l10n.spacesTitle, '${meta.spaceCount}'),
+                  _metaRow(l10n.locations, '${meta.locationCount}'),
+                  _metaRow(l10n.items, '${meta.itemCount}'),
+                  _metaRow(l10n.backupImages, '${meta.imageCount}'),
+                  _metaRow(l10n.tags, '${meta.tagCount}'),
+                  _metaRow(l10n.suites, '${meta.suiteCount}'),
+                  _metaRow(l10n.reminders, '${meta.reminderCount}'),
+                ],
+              ),
               const SizedBox(height: 4),
-              _metaRow('File size', _formatSize(meta.fileSize)),
+              _metaRow(l10n.backupFileSize, _formatSize(meta.fileSize)),
               const SizedBox(height: 12),
-              Text('This will replace all current data.',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w500)),
+              Text(
+                l10n.replaceCurrentDataWarning,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.confirm)),
-          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: Text(l10n.confirm),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _inProgress = true;
+      _progressText = l10n.importingBackup;
+      _progressValue = 0;
+    });
+
+    final importResult = await svc.import(
+      filePath: filePath,
+      onProgress: (step, prog) {
+        if (mounted) {
+          setState(() {
+            _progressText = step;
+            _progressValue = prog;
+          });
+        }
+      },
+    );
+
+    if (!mounted) return;
+    setState(() => _inProgress = false);
+    if (importResult.success) {
+      context.read<SpaceBloc>().add(LoadSpaces());
+      context.read<LocationBloc>().add(LoadLocations());
+      context.read<ItemBloc>().add(LoadItems());
+      context.read<TagBloc>().add(LoadTags());
+      context.read<SuiteBloc>().add(LoadSuites());
+      context.read<ReminderBloc>().add(LoadReminders());
+      context.read<CategoryBloc>().add(LoadCategories());
+      context.read<SettingsBloc>().add(LoadSettings());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).importSuccess)),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${AppLocalizations.of(context).importFailed}: ${importResult.message ?? ''}',
+          ),
         ),
       );
-
-      if (confirmed == true) {
-        setState(() {
-          _inProgress = true;
-          _progressText = 'Importing...';
-          _progressValue = 0;
-        });
-
-        final importResult = await svc.import(
-          filePath: filePath,
-          onProgress: (step, prog) {
-            if (mounted) setState(() { _progressText = step; _progressValue = prog; });
-          },
-        );
-
-        if (mounted) {
-          setState(() { _inProgress = false; });
-          if (importResult.success) {
-            context.read<SpaceBloc>().add(LoadSpaces());
-            context.read<LocationBloc>().add(LoadLocations());
-            context.read<ItemBloc>().add(LoadItems());
-            context.read<TagBloc>().add(LoadTags());
-            context.read<SuiteBloc>().add(LoadSuites());
-            context.read<ReminderBloc>().add(LoadReminders());
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.importSuccess)),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('${l10n.importFailed}: ${importResult.message ?? ''}')),
-            );
-          }
-        }
-      }
     }
   }
 
@@ -316,7 +399,10 @@ class _BackupScreenState extends State<BackupScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('$label: ', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        Text(
+          '$label: ',
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        ),
         Text(value, style: const TextStyle(fontSize: 13)),
       ],
     );
@@ -326,5 +412,75 @@ class _BackupScreenState extends State<BackupScreen> {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  String _formatExportedAt(String value) =>
+      value.length >= 16 ? value.substring(0, 16).replaceAll('T', ' ') : value;
+}
+
+class _BackupActionCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String description;
+  final String buttonLabel;
+  final bool destructive;
+  final VoidCallback? onPressed;
+
+  const _BackupActionCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.buttonLabel,
+    required this.onPressed,
+    this.destructive = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final accent = destructive ? colors.error : colors.primary;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: accent.withAlpha(28),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: accent),
+            ),
+            const SizedBox(height: 14),
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              description,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: destructive
+                  ? OutlinedButton.icon(
+                      onPressed: onPressed,
+                      icon: Icon(icon),
+                      label: Text(buttonLabel),
+                    )
+                  : FilledButton.icon(
+                      onPressed: onPressed,
+                      icon: Icon(icon),
+                      label: Text(buttonLabel),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

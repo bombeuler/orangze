@@ -26,6 +26,7 @@ class ItemImage extends HiveObject {
     this.sortOrder = 0,
   });
 
-  factory ItemImage.fromJson(Map<String, dynamic> json) => _$ItemImageFromJson(json);
+  factory ItemImage.fromJson(Map<String, dynamic> json) =>
+      _$ItemImageFromJson(json);
   Map<String, dynamic> toJson() => _$ItemImageToJson(this);
 }

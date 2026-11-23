@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
+
 Future<bool?> showConfirmDialog(
   BuildContext context, {
   required String title,
   required String message,
-  String confirmText = 'Delete',
+  String? confirmText,
   Color? confirmColor,
 }) {
   return showDialog<bool>(
@@ -15,12 +17,14 @@ Future<bool?> showConfirmDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
+          child: Text(AppLocalizations.of(context).cancel),
         ),
         TextButton(
           onPressed: () => Navigator.pop(ctx, true),
-          style: TextButton.styleFrom(foregroundColor: confirmColor ?? Colors.red),
-          child: Text(confirmText),
+          style: TextButton.styleFrom(
+            foregroundColor: confirmColor ?? Colors.red,
+          ),
+          child: Text(confirmText ?? AppLocalizations.of(context).delete),
         ),
       ],
     ),

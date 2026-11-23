@@ -17,3 +17,5 @@ class SpaceError extends SpaceState {
 
   SpaceError(this.message);
 }
+
+class SpaceSaved extends SpaceState {}

@@ -15,10 +15,7 @@ class QuickRecordBloc extends Bloc<QuickRecordEvent, QuickRecordState> {
     emit(state.copyWith(lastUsedLocationId: event.locationId));
   }
 
-  void _onClear(
-    ClearLastUsed event,
-    Emitter<QuickRecordState> emit,
-  ) {
+  void _onClear(ClearLastUsed event, Emitter<QuickRecordState> emit) {
     emit(QuickRecordState.initial());
   }
 }

@@ -4,6 +4,7 @@ import '../../data/models/location.dart';
 import '../../data/repositories/location_repository.dart';
 import '../../data/repositories/item_repository.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../data/services/image_service.dart';
 import 'location_event.dart';
 import 'location_state.dart';
 
@@ -12,7 +13,8 @@ class LocationBloc extends Bloc<LocationEvent, LocationState> {
   final ItemRepository _itemRepo;
   final SettingsRepository _settingsRepo;
 
-  LocationBloc(this._repo, this._itemRepo, this._settingsRepo) : super(LocationInitial()) {
+  LocationBloc(this._repo, this._itemRepo, this._settingsRepo)
+    : super(LocationInitial()) {
     on<LoadLocations>(_onLoadLocations);
     on<AddLocation>(_onAddLocation);
     on<UpdateLocation>(_onUpdateLocation);
@@ -29,68 +31,93 @@ class LocationBloc extends Bloc<LocationEvent, LocationState> {
     }
   }
 
-  Future<void> _onAddLocation(AddLocation event, Emitter<LocationState> emit) async {
-    final location = Location(
-      id: generateId(),
-      spaceId: event.spaceId,
-      parentId: event.parentId,
-      name: event.name,
-      icon: event.icon,
-      color: event.color,
-      photoPath: event.photoPath,
-      sortOrder: _repo.getBySpaceId(event.spaceId).length,
-    );
-    await _repo.save(location);
-    add(LoadLocations());
+  Future<void> _onAddLocation(
+    AddLocation event,
+    Emitter<LocationState> emit,
+  ) async {
+    try {
+      final location = Location(
+        id: generateId(),
+        spaceId: event.spaceId,
+        name: event.name,
+        icon: event.icon,
+        color: event.color,
+        photoPath: event.photoPath,
+        sortOrder: _repo.getBySpaceId(event.spaceId).length,
+      );
+      await _repo.save(location);
+      emit(LocationSaved());
+      add(LoadLocations());
+    } catch (e) {
+      emit(LocationError(e.toString()));
+    }
   }
 
-  Future<void> _onUpdateLocation(UpdateLocation event, Emitter<LocationState> emit) async {
-    event.location.updatedAt = DateTime.now();
-    await _repo.save(event.location);
-    add(LoadLocations());
+  Future<void> _onUpdateLocation(
+    UpdateLocation event,
+    Emitter<LocationState> emit,
+  ) async {
+    try {
+      final existing = _repo.getById(event.id);
+      if (existing == null) throw StateError('Location no longer exists');
+      final location = Location(
+        id: existing.id,
+        spaceId: existing.spaceId,
+        parentId: null,
+        name: event.name,
+        icon: event.icon,
+        color: event.color,
+        photoPath: event.photoPath,
+        sortOrder: existing.sortOrder,
+        createdAt: existing.createdAt,
+        updatedAt: DateTime.now(),
+      );
+      await _repo.save(location);
+      emit(LocationSaved());
+      add(LoadLocations());
+    } catch (e) {
+      emit(LocationError(e.toString()));
+    }
   }
 
-  Future<void> _onDeleteLocation(DeleteLocation event, Emitter<LocationState> emit) async {
+  Future<void> _onDeleteLocation(
+    DeleteLocation event,
+    Emitter<LocationState> emit,
+  ) async {
+    final location = _repo.getById(event.id);
+    if (location == null) return;
+
     final settings = _settingsRepo.get();
     final defaultSpaceId = settings?.defaultSpaceId;
 
     Location? targetLoc;
     if (defaultSpaceId != null) {
-      final rootLocs = _repo.getRootLocations(defaultSpaceId);
-      if (rootLocs.isNotEmpty) {
-        targetLoc = rootLocs.first;
-      }
+      targetLoc = _repo
+          .getBySpaceId(defaultSpaceId)
+          .where((candidate) => candidate.id != location.id)
+          .firstOrNull;
     }
 
-    final locIdsToDelete = <String>[];
-    void collectLocs(String id) {
-      locIdsToDelete.add(id);
-      final children = _repo.getChildren(id);
-      for (final child in children) {
-        collectLocs(child.id);
-      }
-    }
-    collectLocs(event.id);
-
-    if (targetLoc != null) {
-      final allItemIds = <String>[];
-      for (final locId in locIdsToDelete) {
-        for (final item in _itemRepo.getByLocationId(locId)) {
-          allItemIds.add(item.id);
-        }
-      }
-      if (allItemIds.isNotEmpty) {
-        await _itemRepo.moveItems(allItemIds, targetLoc.id);
-      }
-    } else {
-      for (final locId in locIdsToDelete) {
-        await _itemRepo.deleteByLocationId(locId);
-      }
+    if (targetLoc == null) {
+      emit(
+        LocationError(
+          'A destination location is required before deleting this location',
+        ),
+      );
+      add(LoadLocations());
+      return;
     }
 
-    for (final locId in locIdsToDelete) {
-      await _repo.delete(locId);
+    final allItemIds = _itemRepo
+        .getByLocationId(event.id)
+        .map((item) => item.id)
+        .toList();
+    if (allItemIds.isNotEmpty) {
+      await _itemRepo.moveItems(allItemIds, targetLoc.id);
     }
+
+    await ImageService().deleteImagePath(location.photoPath);
+    await _repo.delete(event.id);
 
     add(LoadLocations());
   }

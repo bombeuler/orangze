@@ -39,11 +39,7 @@ class SimpleTagChip extends StatelessWidget {
   final String label;
   final Color color;
 
-  const SimpleTagChip({
-    super.key,
-    required this.label,
-    required this.color,
-  });
+  const SimpleTagChip({super.key, required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +53,11 @@ class SimpleTagChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
+        style: TextStyle(
+          fontSize: 11,
+          color: color,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }

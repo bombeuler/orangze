@@ -7,9 +7,10 @@ import '../../../bloc/suite/suite_event.dart';
 import '../../../bloc/suite/suite_state.dart';
 import '../../../bloc/item/item_bloc.dart';
 import '../../../bloc/item/item_state.dart';
-import '../../../data/models/suite.dart';
-import '../../../data/models/item.dart';
+import '../../../bloc/settings/settings_bloc.dart';
+import '../../../bloc/settings/settings_state.dart';
 import '../../../l10n/l10n.dart';
+import '../../common/screens/item_multi_select_picker_screen.dart';
 
 class AddEditSuiteScreen extends StatefulWidget {
   final String? suiteId;
@@ -21,9 +22,11 @@ class AddEditSuiteScreen extends StatefulWidget {
 }
 
 class _AddEditSuiteScreenState extends State<AddEditSuiteScreen> {
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   List<String> _selectedItemIds = [];
   String? _coverItemId;
+  bool _isSaving = false;
 
   bool get isEditing => widget.suiteId != null;
 
@@ -61,96 +64,115 @@ class _AddEditSuiteScreenState extends State<AddEditSuiteScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? l10n.editSuite : l10n.addSuite),
-        actions: [
-          TextButton(
-            onPressed: _save,
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: l10n.suiteName,
-                hintText: l10n.suiteNameHint,
-                border: const OutlineInputBorder(),
-              ),
-              autofocus: !isEditing,
-            ),
-            const SizedBox(height: 24),
-            Text(l10n.suiteMembers, style: Theme.of(context).textTheme.titleSmall),
-            Text(
-              '${_selectedItemIds.length} items selected',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
-            ),
-            const SizedBox(height: 8),
-
-            // Items picker
-            BlocBuilder<ItemBloc, ItemState>(
-              builder: (context, state) {
-                if (state is ItemsLoaded) {
-                  return Column(
-                    children: state.items.map((item) {
-                      final isSelected = _selectedItemIds.contains(item.id);
-                      return CheckboxListTile(
-                        title: Text(item.name),
-                        subtitle: Text(item.note ?? ''),
-                        value: isSelected,
-                        secondary: GestureDetector(
-                          onTap: () {
-                            if (isSelected) {
-                              setState(() => _coverItemId = item.id);
-                            }
-                          },
-                          child: Icon(
-                            _coverItemId == item.id
-                                ? Icons.photo_camera
-                                : Icons.photo_camera_outlined,
-                            size: 20,
-                            color: _coverItemId == item.id
-                                ? Theme.of(context).colorScheme.primary
-                                : null,
-                          ),
-                        ),
-                        onChanged: (checked) {
-                          setState(() {
-                            if (checked == true) {
-                              _selectedItemIds.add(item.id);
-                              _coverItemId ??= item.id;
-                            } else {
-                              _selectedItemIds.remove(item.id);
-                              if (_coverItemId == item.id) {
-                                _coverItemId = _selectedItemIds.isNotEmpty
-                                    ? _selectedItemIds.first
-                                    : null;
-                              }
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
-                  );
-                }
-                return const SizedBox.shrink();
-              },
+    return BlocListener<SuiteBloc, SuiteState>(
+      listener: (context, state) {
+        if (state is SuiteSaved) {
+          if (context.canPop()) context.pop();
+        } else if (state is SuiteError && _isSaving) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(state.message)));
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isEditing ? l10n.editSuite : l10n.addSuite),
+          actions: [
+            TextButton(
+              key: const ValueKey('suite_save_button'),
+              onPressed: _isSaving ? null : _save,
+              child: Text(_isSaving ? l10n.saving : l10n.save),
             ),
           ],
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextFormField(
+                  key: const ValueKey('suite_name_field'),
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    labelText: l10n.suiteName,
+                    hintText: l10n.suiteNameHint,
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? l10n.enterSuiteName
+                      : null,
+                  autofocus: !isEditing,
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  l10n.suiteMembers,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(
+                  l10n.itemsSelected(_selectedItemIds.length),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                OutlinedButton.icon(
+                  onPressed: _chooseItems,
+                  icon: const Icon(Icons.add_circle_outline),
+                  label: Text(
+                    _selectedItemIds.isEmpty
+                        ? l10n.chooseSuiteItems
+                        : l10n.editSelectedItems(_selectedItemIds.length),
+                  ),
+                ),
+                if (_selectedItemIds.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.coverItem,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  BlocBuilder<ItemBloc, ItemState>(
+                    builder: (context, state) {
+                      final items = state is ItemsLoaded
+                          ? state.items
+                                .where(
+                                  (item) => _selectedItemIds.contains(item.id),
+                                )
+                                .toList()
+                          : const [];
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: items
+                            .map(
+                              (item) => ChoiceChip(
+                                label: Text(item.name),
+                                selected: _coverItemId == item.id,
+                                onSelected: (_) =>
+                                    setState(() => _coverItemId = item.id),
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   void _save() {
+    if (_isSaving || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _isSaving = true);
     final name = _nameController.text.trim();
-    if (name.isEmpty) return;
 
     if (isEditing) {
       final state = context.read<SuiteBloc>().state;
@@ -159,22 +181,49 @@ class _AddEditSuiteScreenState extends State<AddEditSuiteScreen> {
             .where((s) => s.id == widget.suiteId)
             .firstOrNull;
         if (suite != null) {
-          suite.name = name;
-          suite.memberItemIds = _selectedItemIds;
-          suite.coverItemId = _coverItemId;
-          context.read<SuiteBloc>().add(UpdateSuite(suite));
-        }
-      }
-    } else {
-      context.read<SuiteBloc>().add(
-            AddSuite(
+          context.read<SuiteBloc>().add(
+            UpdateSuite(
+              id: suite.id,
               name: name,
               memberItemIds: _selectedItemIds,
               coverItemId: _coverItemId,
             ),
           );
+        }
+      }
+    } else {
+      context.read<SuiteBloc>().add(
+        AddSuite(
+          name: name,
+          memberItemIds: _selectedItemIds,
+          coverItemId: _coverItemId,
+          identity: (context.read<SettingsBloc>().state as SettingsLoaded)
+              .settings
+              .activeIdentity!,
+        ),
+      );
     }
+  }
 
-    if (context.canPop()) context.pop();
+  Future<void> _chooseItems() async {
+    final settings = context.read<SettingsBloc>().state;
+    if (settings is! SettingsLoaded || settings.settings.activeIdentity == null)
+      return;
+    final selected = await Navigator.of(context).push<Set<String>>(
+      MaterialPageRoute(
+        builder: (_) => ItemMultiSelectPickerScreen(
+          identity: settings.settings.activeIdentity!,
+          initialSelection: _selectedItemIds.toSet(),
+          title: AppLocalizations.of(context).chooseSuiteItems,
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _selectedItemIds = selected.toList();
+      if (!_selectedItemIds.contains(_coverItemId)) {
+        _coverItemId = _selectedItemIds.firstOrNull;
+      }
+    });
   }
 }

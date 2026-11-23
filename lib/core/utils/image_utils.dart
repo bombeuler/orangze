@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../constants/hive_constants.dart';
+import 'id_generator.dart';
 
 Future<String> getImageDirectoryPath() async {
   final appDir = await getApplicationDocumentsDirectory();
@@ -15,7 +16,7 @@ Future<String> getImageDirectoryPath() async {
 Future<String> saveImageToAppDir(String sourcePath) async {
   final imageDirPath = await getImageDirectoryPath();
   final ext = p.extension(sourcePath);
-  final fileName = '${DateTime.now().millisecondsSinceEpoch}$ext';
+  final fileName = '${generateId()}$ext';
   final destPath = p.join(imageDirPath, fileName);
   await File(sourcePath).copy(destPath);
   return destPath;

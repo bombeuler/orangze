@@ -28,11 +28,18 @@ class SwitchActiveIdentity extends SettingsEvent {
 
 class UpdateIdentities extends SettingsEvent {
   final List<String> identities;
+  final List<String?>? avatars;
 
-  UpdateIdentities(this.identities);
+  UpdateIdentities(this.identities, [this.avatars]);
 }
 
 class UpdateThemeColor extends SettingsEvent {
   final int index;
   UpdateThemeColor(this.index);
+}
+
+class UpdateItemGridView extends SettingsEvent {
+  UpdateItemGridView(this.enabled);
+
+  final bool enabled;
 }

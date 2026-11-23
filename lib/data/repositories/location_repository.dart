@@ -11,15 +11,6 @@ class LocationRepository {
   List<Location> getBySpaceId(String spaceId) =>
       _box.values.where((l) => l.spaceId == spaceId).toList();
 
-  List<Location> getByParentId(String parentId) =>
-      _box.values.where((l) => l.parentId == parentId).toList();
-
-  List<Location> getRootLocations(String spaceId) =>
-      _box.values.where((l) => l.spaceId == spaceId && l.parentId == null).toList();
-
-  List<Location> getChildren(String parentId) =>
-      _box.values.where((l) => l.parentId == parentId).toList();
-
   Location? getById(String id) => _box.get(id);
 
   Future<void> save(Location location) => _box.put(location.id, location);
@@ -34,16 +25,8 @@ class LocationRepository {
   }
 
   int itemCount(String locationId) {
-    return Hive.box<Item>(kItemsBox).values
-        .where((i) => i.locationId == locationId)
-        .length;
-  }
-
-  int totalItemCountRecursive(String locationId) {
-    int count = itemCount(locationId);
-    for (final child in getChildren(locationId)) {
-      count += totalItemCountRecursive(child.id);
-    }
-    return count;
+    return Hive.box<Item>(
+      kItemsBox,
+    ).values.where((i) => i.locationId == locationId).length;
   }
 }

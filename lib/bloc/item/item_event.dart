@@ -4,12 +4,6 @@ abstract class ItemEvent {}
 
 class LoadItems extends ItemEvent {}
 
-class LoadItemsByLocation extends ItemEvent {
-  final String locationId;
-
-  LoadItemsByLocation(this.locationId);
-}
-
 class AddItem extends ItemEvent {
   final String? id;
   final String name;
@@ -20,6 +14,7 @@ class AddItem extends ItemEvent {
   final DateTime? expiryDate;
   final bool isFrequent;
   final String? identity;
+  final String? categoryId;
 
   AddItem({
     this.id,
@@ -31,19 +26,27 @@ class AddItem extends ItemEvent {
     this.expiryDate,
     this.isFrequent = false,
     this.identity,
+    this.categoryId,
   });
 }
 
 class UpdateItem extends ItemEvent {
   final Item item;
+  final String? previousIdentity;
 
-  UpdateItem(this.item);
+  UpdateItem(this.item, {this.previousIdentity});
 }
 
 class DeleteItem extends ItemEvent {
   final String id;
 
   DeleteItem(this.id);
+}
+
+class DeleteItems extends ItemEvent {
+  final List<String> itemIds;
+
+  DeleteItems(this.itemIds);
 }
 
 class MoveItem extends ItemEvent {
@@ -58,6 +61,13 @@ class MoveItems extends ItemEvent {
   final String newLocationId;
 
   MoveItems(this.itemIds, this.newLocationId);
+}
+
+class CategorizeItems extends ItemEvent {
+  final List<String> itemIds;
+  final String? categoryId;
+
+  CategorizeItems(this.itemIds, this.categoryId);
 }
 
 class SearchItems extends ItemEvent {
@@ -78,10 +88,4 @@ class FilterItems extends ItemEvent {
     this.showExpired,
     this.showExpiringSoon,
   });
-}
-
-class LoadItemsBySuite extends ItemEvent {
-  final List<String> itemIds;
-
-  LoadItemsBySuite(this.itemIds);
 }

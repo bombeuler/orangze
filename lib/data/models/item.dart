@@ -40,6 +40,9 @@ class Item extends HiveObject {
   @HiveField(10)
   String? identity;
 
+  @HiveField(11)
+  String? categoryId;
+
   Item({
     required this.id,
     required this.locationId,
@@ -52,9 +55,10 @@ class Item extends HiveObject {
     DateTime? createdAt,
     DateTime? updatedAt,
     this.identity,
-  })  : tags = tags ?? [],
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
+    this.categoryId,
+  }) : tags = tags ?? [],
+       createdAt = createdAt ?? DateTime.now(),
+       updatedAt = updatedAt ?? DateTime.now();
 
   factory Item.fromJson(Map<String, dynamic> json) => _$ItemFromJson(json);
   Map<String, dynamic> toJson() => _$ItemToJson(this);

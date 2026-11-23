@@ -26,7 +26,16 @@ class AppSettings extends HiveObject {
   String? activeIdentity;
 
   @HiveField(6)
-  int themeColorIndex; // palette index, 0-7
+  int themeColorIndex; // Legacy palette index, retained for migration.
+
+  @HiveField(7)
+  List<String?> identityAvatars;
+
+  @HiveField(8)
+  List<int> identityThemeColorIndexes;
+
+  @HiveField(9)
+  List<bool> identityItemGridViews;
 
   AppSettings({
     this.themeMode = 0,
@@ -36,8 +45,32 @@ class AppSettings extends HiveObject {
     List<String>? identities,
     this.activeIdentity,
     this.themeColorIndex = 0,
-  }) : identities = identities ?? ['\u6211']; // 我
+    List<String?>? identityAvatars,
+    List<int>? identityThemeColorIndexes,
+    List<bool>? identityItemGridViews,
+  }) : identities = identities ?? ['\u6211'], // 我
+       identityAvatars = identityAvatars ?? [null],
+       identityThemeColorIndexes = identityThemeColorIndexes ?? const [],
+       identityItemGridViews = identityItemGridViews ?? const [];
 
-  factory AppSettings.fromJson(Map<String, dynamic> json) => _$AppSettingsFromJson(json);
+  int themeColorIndexFor(String? identity) {
+    final selectedIdentity = identity ?? activeIdentity;
+    final index = selectedIdentity == null
+        ? -1
+        : identities.indexOf(selectedIdentity);
+    return index >= 0 && index < identityThemeColorIndexes.length
+        ? identityThemeColorIndexes[index]
+        : themeColorIndex;
+  }
+
+  bool itemGridViewFor(String? identity) {
+    final index = identities.indexOf(identity ?? activeIdentity ?? '');
+    return index >= 0 && index < identityItemGridViews.length
+        ? identityItemGridViews[index]
+        : false;
+  }
+
+  factory AppSettings.fromJson(Map<String, dynamic> json) =>
+      _$AppSettingsFromJson(json);
   Map<String, dynamic> toJson() => _$AppSettingsToJson(this);
 }

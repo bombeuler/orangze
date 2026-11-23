@@ -19,12 +19,7 @@ class Tag extends HiveObject {
   @HiveField(3)
   int? icon;
 
-  Tag({
-    required this.id,
-    required this.name,
-    required this.color,
-    this.icon,
-  });
+  Tag({required this.id, required this.name, required this.color, this.icon});
 
   factory Tag.fromJson(Map<String, dynamic> json) => _$TagFromJson(json);
   Map<String, dynamic> toJson() => _$TagToJson(this);

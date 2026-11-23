@@ -17,3 +17,5 @@ class SuiteError extends SuiteState {
 
   SuiteError(this.message);
 }
+
+class SuiteSaved extends SuiteState {}

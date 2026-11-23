@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -7,88 +8,106 @@ import '../../bloc/settings/settings_state.dart';
 import '../../l10n/l10n.dart';
 
 class MainShell extends StatelessWidget {
-  final StatefulNavigationShell navigationShell;
+  final Widget child;
 
-  const MainShell({super.key, required this.navigationShell});
+  const MainShell({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final path = GoRouterState.of(context).uri.path;
+    final currentIndex = _tabIndexForPath(path);
+    final isNestedRoute =
+        path != '/spaces' &&
+        path != '/suites' &&
+        path != '/items' &&
+        path != '/profile';
 
-    final tabTitles = [l10n.tabHome, l10n.tabItems, l10n.tabProfile];
+    final tabTitles = [
+      l10n.tabHome,
+      l10n.tabSuites,
+      l10n.tabSearch,
+      l10n.tabProfile,
+    ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tabTitles[navigationShell.currentIndex]),
-        actions: [
-          BlocBuilder<SettingsBloc, SettingsState>(
-            builder: (context, state) {
-              final activeIdentity = state is SettingsLoaded
-                  ? state.settings.activeIdentity
-                  : null;
+      appBar: isNestedRoute
+          ? null
+          : AppBar(
+              title: Text(tabTitles[currentIndex]),
+              actions: [
+                BlocBuilder<SettingsBloc, SettingsState>(
+                  builder: (context, state) {
+                    if (state is! SettingsLoaded)
+                      return const SizedBox.shrink();
 
-              return GestureDetector(
-                key: const ValueKey('identity_switcher'),
-                onTap: () => context.push('/identities'),
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        activeIdentity != null ? Icons.person : Icons.public,
-                        size: 18,
-                        color: activeIdentity != null
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outline,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        activeIdentity ?? '全部',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: activeIdentity != null
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.outline,
+                    final activeIdentity = state.settings.activeIdentity;
+                    final idx = state.settings.identities.indexOf(
+                      activeIdentity ?? '',
+                    );
+                    final avatar =
+                        idx >= 0 && idx < state.settings.identityAvatars.length
+                        ? state.settings.identityAvatars[idx]
+                        : null;
+
+                    return GestureDetector(
+                      key: const ValueKey('identity_switcher'),
+                      onTap: () => context.push('/identities'),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 14),
+                        child: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: avatar != null
+                              ? null
+                              : _avatarColor(activeIdentity ?? 'O'),
+                          backgroundImage: avatar != null
+                              ? FileImage(File(avatar))
+                              : null,
+                          child: avatar != null
+                              ? null
+                              : Text(
+                                  (activeIdentity ?? 'O').characters.first,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                         ),
                       ),
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.chevron_right,
-                        size: 16,
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
-        ],
-      ),
-      body: navigationShell,
+              ],
+            ),
+      body: child,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
+        selectedIndex: currentIndex,
         onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
+          context.go(_rootPathForTab(index));
         },
         destinations: [
           NavigationDestination(
+            key: const ValueKey('home_tab'),
             icon: const Icon(Icons.home_outlined),
             selectedIcon: const Icon(Icons.home),
             label: l10n.tabHome,
           ),
           NavigationDestination(
-            icon: const Icon(Icons.inventory_2_outlined),
-            selectedIcon: const Icon(Icons.inventory_2),
-            label: l10n.tabItems,
+            key: const ValueKey('suites_tab'),
+            icon: const Icon(Icons.widgets_outlined),
+            selectedIcon: const Icon(Icons.widgets),
+            label: l10n.tabSuites,
           ),
           NavigationDestination(
+            key: const ValueKey('items_tab'),
+            icon: const Icon(Icons.search_outlined),
+            selectedIcon: const Icon(Icons.search),
+            label: l10n.tabSearch,
+          ),
+          NavigationDestination(
+            key: const ValueKey('profile_tab'),
             icon: const Icon(Icons.person_outline),
             selectedIcon: const Icon(Icons.person),
             label: l10n.tabProfile,
@@ -97,4 +116,37 @@ class MainShell extends StatelessWidget {
       ),
     );
   }
+}
+
+int _tabIndexForPath(String path) {
+  if (path.startsWith('/suites')) return 1;
+  if (path.startsWith('/items')) return 2;
+  if (path.startsWith('/profile')) return 3;
+  return 0;
+}
+
+String _rootPathForTab(int index) {
+  return switch (index) {
+    0 => '/spaces',
+    1 => '/suites',
+    2 => '/items',
+    3 => '/profile',
+    _ => '/spaces',
+  };
+}
+
+Color _avatarColor(String name) {
+  const colors = [
+    Colors.blue,
+    Colors.orange,
+    Colors.green,
+    Colors.pink,
+    Colors.amber,
+    Colors.indigo,
+    Colors.brown,
+    Colors.red,
+    Colors.teal,
+    Colors.deepPurple,
+  ];
+  return colors[name.hashCode.abs() % colors.length].shade400;
 }

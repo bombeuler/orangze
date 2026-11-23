@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
+
 Future<void> showImagePickerSheet(
   BuildContext context, {
   required VoidCallback onCamera,
   required VoidCallback onGallery,
+  bool showCamera = true,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -13,17 +16,18 @@ Future<void> showImagePickerSheet(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt),
-              title: const Text('Take Photo'),
-              onTap: () {
-                Navigator.pop(ctx);
-                onCamera();
-              },
-            ),
+            if (showCamera)
+              ListTile(
+                leading: const Icon(Icons.camera_alt),
+                title: Text(AppLocalizations.of(context).takePhoto),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onCamera();
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('Choose from Gallery'),
+              title: Text(AppLocalizations.of(context).chooseFromGallery),
               onTap: () {
                 Navigator.pop(ctx);
                 onGallery();

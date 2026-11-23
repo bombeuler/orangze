@@ -36,8 +36,8 @@ class Space extends HiveObject {
     this.photoPath,
     DateTime? createdAt,
     DateTime? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? DateTime.now(),
+       updatedAt = updatedAt ?? DateTime.now();
 
   factory Space.fromJson(Map<String, dynamic> json) => _$SpaceFromJson(json);
   Map<String, dynamic> toJson() => _$SpaceToJson(this);

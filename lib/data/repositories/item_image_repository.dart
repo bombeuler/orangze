@@ -8,7 +8,8 @@ class ItemImageRepository {
   List<ItemImage> getAll() => _box.values.toList();
 
   List<ItemImage> getByItemId(String itemId) =>
-      _box.values.where((img) => img.itemId == itemId).toList();
+      (_box.values.where((img) => img.itemId == itemId).toList()
+        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)));
 
   ItemImage? getById(String id) => _box.get(id);
 

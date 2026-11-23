@@ -42,6 +42,7 @@ class Reminder extends HiveObject {
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
-  factory Reminder.fromJson(Map<String, dynamic> json) => _$ReminderFromJson(json);
+  factory Reminder.fromJson(Map<String, dynamic> json) =>
+      _$ReminderFromJson(json);
   Map<String, dynamic> toJson() => _$ReminderToJson(this);
 }

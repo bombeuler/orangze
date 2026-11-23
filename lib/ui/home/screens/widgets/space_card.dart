@@ -2,94 +2,101 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../../../data/models/space.dart';
+import '../../../common/widgets/icon_picker.dart';
+import '../../../../l10n/l10n.dart';
 
 class SpaceCard extends StatelessWidget {
   final Space space;
   final int itemCount;
+  final int locationCount;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
+  final VoidCallback? onMore;
 
   const SpaceCard({
     super.key,
     required this.space,
     required this.itemCount,
+    required this.locationCount,
     required this.onTap,
-    this.onLongPress,
+    this.onMore,
   });
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final color = Color(space.color);
     final hasPhoto = space.photoPath != null;
 
     return Card(
       clipBehavior: Clip.antiAlias,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withAlpha(80)),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: InkWell(
         onTap: onTap,
-        onLongPress: onLongPress,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: 132,
-              child: hasPhoto
-                  ? Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.file(File(space.photoPath!), fit: BoxFit.cover),
-                        Positioned(
-                          bottom: 0, left: 0, right: 0, height: 40,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Colors.transparent, Colors.black.withAlpha(120)],
-                              ),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 72,
+                  height: 72,
+                  child: hasPhoto
+                      ? Image.file(File(space.photoPath!), fit: BoxFit.cover)
+                      : Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                color.withAlpha(60),
+                                color.withAlpha(15),
+                              ],
                             ),
                           ),
+                          child: Icon(
+                            IconPicker.iconForCodePoint(space.icon),
+                            color: color.withAlpha(170),
+                            size: 32,
+                          ),
                         ),
-                      ],
-                    )
-                  : Container(
-                      color: color.withAlpha(30),
-                      child: Center(
-                        child: Icon(
-                          IconData(space.icon, fontFamily: 'MaterialIcons'),
-                          color: color,
-                          size: 40,
-                        ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      space.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      AppLocalizations.of(
+                        context,
+                      ).spaceSummary(locationCount, itemCount),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    space.name,
-                    style: Theme.of(context).textTheme.titleSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$itemCount items',
-                    style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.outline),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+              if (onMore != null)
+                IconButton(
+                  tooltip: AppLocalizations.of(context).moreOptions,
+                  onPressed: onMore,
+                  icon: const Icon(Icons.more_horiz),
+                )
+              else
+                const Icon(Icons.chevron_right),
+            ],
+          ),
         ),
       ),
     );

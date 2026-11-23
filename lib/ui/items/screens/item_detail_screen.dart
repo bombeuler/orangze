@@ -1,27 +1,27 @@
 import 'dart:io';
+import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:saver_gallery/saver_gallery.dart';
 
 import '../../../bloc/item/item_bloc.dart';
 import '../../../bloc/item/item_event.dart';
 import '../../../bloc/item/item_state.dart';
 import '../../../bloc/location/location_bloc.dart';
 import '../../../bloc/location/location_state.dart';
-import '../../../bloc/space/space_bloc.dart';
-import '../../../bloc/space/space_state.dart';
 import '../../../bloc/suite/suite_bloc.dart';
 import '../../../bloc/suite/suite_state.dart';
 import '../../../bloc/tag/tag_bloc.dart';
 import '../../../bloc/tag/tag_state.dart';
-import '../../../../data/models/item.dart';
+import '../../../bloc/category/category_bloc.dart';
+import '../../../bloc/category/category_state.dart';
 import '../../../../data/models/item_image.dart';
+import '../../../../data/models/category.dart';
 import '../../../../data/models/location.dart';
-import '../../../../data/models/suite.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../data/repositories/item_image_repository.dart';
-import '../../common/widgets/photo_grid.dart';
 import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/tag_chip.dart';
 
@@ -37,27 +37,27 @@ class ItemDetailScreen extends StatelessWidget {
     return BlocBuilder<ItemBloc, ItemState>(
       builder: (context, state) {
         if (state is ItemsLoaded) {
-          final item = state.items
-              .where((i) => i.id == itemId)
-              .firstOrNull;
+          final item = state.items.where((i) => i.id == itemId).firstOrNull;
 
           if (item == null) {
             return Scaffold(
               appBar: AppBar(),
-              body: const Center(child: Text('Item not found')),
+              body: Center(child: Text(l10n.itemNotFound)),
             );
           }
 
           return Scaffold(
             appBar: AppBar(
-              title: Text(l10n.itemDetail),
+              title: Text(item.name),
               actions: [
                 IconButton(
+                  tooltip: l10n.editItem,
                   icon: const Icon(Icons.edit),
                   onPressed: () => context.push('/items/$itemId/edit'),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red),
+                  tooltip: l10n.deleteItem,
+                  icon: const Icon(Icons.more_vert),
                   onPressed: () async {
                     final confirmed = await showConfirmDialog(
                       context,
@@ -78,7 +78,8 @@ class ItemDetailScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Name and quantity
+                  _ItemPhotoGallery(itemId: item.id),
+                  const SizedBox(height: 20),
                   Row(
                     children: [
                       Expanded(
@@ -87,112 +88,216 @@ class ItemDetailScreen extends StatelessWidget {
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                       ),
-                      if (item.quantity > 1)
-                        Text(
-                          '×${item.quantity}',
-                          style: Theme.of(context).textTheme.titleLarge,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
                         ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '×${item.quantity}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
                     ],
                   ),
-
-                  // Photos
-                  _ItemPhotoGallery(itemId: item.id),
-                  const SizedBox(height: 12),
-
-                  // Frequent indicator
                   if (item.isFrequent) ...[
                     const SizedBox(height: 8),
-                    const Row(
-                      children: [
-                        Icon(Icons.star, color: Colors.amber, size: 18),
-                        SizedBox(width: 4),
-                        Text('Frequently Used'),
-                      ],
-                    ),
-                  ],
-
-                  const SizedBox(height: 16),
-
-                  // Identity
-                  if (item.identity != null) ...[
                     Row(
                       children: [
-                        const Icon(Icons.person_outline, size: 18, color: Colors.grey),
-                        const SizedBox(width: 4),
-                        Text(item.identity!,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.outline)),
+                        Icon(
+                          Icons.star_rounded,
+                          color: Theme.of(context).colorScheme.tertiary,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.isFrequent,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 16),
                   ],
+                  const SizedBox(height: 24),
+                  Text(
+                    l10n.locationPath,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: _LocationPathBuilder(locationId: item.locationId),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    l10n.itemDetail,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Identity
+                          if (item.identity != null) ...[
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.person_outline,
+                                  size: 18,
+                                  color: Colors.grey,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  item.identity!,
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.outline,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                          ],
 
-                  // Location path
-                  _LocationPathBuilder(locationId: item.locationId),
-                  const SizedBox(height: 16),
+                          // Category
+                          if (item.categoryId != null)
+                            BlocBuilder<CategoryBloc, CategoryState>(
+                              builder: (context, catState) {
+                                if (catState is CategoriesLoaded) {
+                                  final path = _buildCatPath(
+                                    catState.categories,
+                                    item.categoryId!,
+                                  );
+                                  return Column(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.category_outlined,
+                                            size: 18,
+                                            color: Colors.grey,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            path,
+                                            style: TextStyle(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.outline,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 14),
+                                    ],
+                                  );
+                                }
+                                return const SizedBox.shrink();
+                              },
+                            ),
 
-                  // Tags
-                  BlocBuilder<TagBloc, TagState>(
-                    builder: (context, tagState) {
-                      if (tagState is TagsLoaded && item.tags.isNotEmpty) {
-                        final itemTags = tagState.tags
-                            .where((t) => item.tags.contains(t.id))
-                            .toList();
-                        if (itemTags.isNotEmpty) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(l10n.tags,
-                                  style: Theme.of(context).textTheme.titleSmall),
-                              const SizedBox(height: 4),
-                              Wrap(
-                                children: itemTags
-                                    .map((t) => SimpleTagChip(
-                                          label: t.name,
-                                          color: Color(t.color),
-                                        ))
-                                    .toList(),
-                              ),
-                              const SizedBox(height: 16),
-                            ],
-                          );
-                        }
-                      }
-                      return const SizedBox.shrink();
-                    },
+                          // Tags
+                          BlocBuilder<TagBloc, TagState>(
+                            builder: (context, tagState) {
+                              if (tagState is TagsLoaded &&
+                                  item.tags.isNotEmpty) {
+                                final itemTags = tagState.tags
+                                    .where((t) => item.tags.contains(t.id))
+                                    .toList();
+                                if (itemTags.isNotEmpty) {
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n.tags,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleSmall,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Wrap(
+                                        children: itemTags
+                                            .map(
+                                              (t) => SimpleTagChip(
+                                                label: t.name,
+                                                color: Color(t.color),
+                                              ),
+                                            )
+                                            .toList(),
+                                      ),
+                                      const SizedBox(height: 14),
+                                    ],
+                                  );
+                                }
+                              }
+                              return const SizedBox.shrink();
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
 
                   // Note
                   if (item.note != null && item.note!.isNotEmpty) ...[
-                    Text(l10n.note,
-                        style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    Text(item.note!),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
+                    Text(
+                      l10n.note,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Text(item.note!),
+                      ),
+                    ),
                   ],
 
                   // Expiry date
                   if (item.expiryDate != null) ...[
-                    Text(l10n.expiryDate,
-                        style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          item.expiryDate!.isBefore(DateTime.now())
-                              ? Icons.warning_amber
-                              : Icons.event,
-                          size: 18,
-                          color: item.expiryDate!.isBefore(DateTime.now())
-                              ? Colors.red
-                              : Colors.orange,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(item.expiryDate!.toDisplayDate(
-                            Localizations.localeOf(context).languageCode)),
-                      ],
+                    const SizedBox(height: 24),
+                    Text(
+                      l10n.expiryDate,
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Icon(
+                              item.expiryDate!.isBefore(DateTime.now())
+                                  ? Icons.warning_amber
+                                  : Icons.event,
+                              size: 18,
+                              color: item.expiryDate!.isBefore(DateTime.now())
+                                  ? Theme.of(context).colorScheme.error
+                                  : Theme.of(context).colorScheme.tertiary,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              item.expiryDate!.toDisplayDate(
+                                Localizations.localeOf(context).languageCode,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
 
                   // Suites
@@ -207,18 +312,32 @@ class ItemDetailScreen extends StatelessWidget {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(l10n.belongsToSuites,
-                                  style: Theme.of(context).textTheme.titleSmall),
-                              const SizedBox(height: 4),
-                              ...suites.map((s) => ListTile(
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(Icons.widgets),
-                                    title: Text(s.name),
-                                    onTap: () =>
-                                        context.push('/profile/suites/${s.id}'),
-                                  )),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 24),
+                              Text(
+                                l10n.belongsToSuites,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 8),
+                              Card(
+                                child: Column(
+                                  children: suites
+                                      .map(
+                                        (s) => ListTile(
+                                          leading: const Icon(
+                                            Icons.widgets_outlined,
+                                          ),
+                                          title: Text(s.name),
+                                          trailing: const Icon(
+                                            Icons.chevron_right,
+                                          ),
+                                          onTap: () => context.push(
+                                            '/profile/suites/${s.id}',
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              ),
                             ],
                           );
                         }
@@ -238,6 +357,18 @@ class ItemDetailScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  String _buildCatPath(List<Category> cats, String id) {
+    final parts = <String>[];
+    String? cur = id;
+    while (cur != null) {
+      final c = cats.where((cc) => cc.id == cur).firstOrNull;
+      if (c == null) break;
+      parts.insert(0, c.name);
+      cur = c.parentId;
+    }
+    return parts.join(' > ');
   }
 }
 
@@ -259,7 +390,9 @@ class _LocationPathBuilder extends StatelessWidget {
               Expanded(
                 child: Text(
                   path,
-                  style: TextStyle(color: Theme.of(context).colorScheme.outline),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
                 ),
               ),
             ],
@@ -270,20 +403,9 @@ class _LocationPathBuilder extends StatelessWidget {
     );
   }
 
-  String _buildPath(List<Location> locations, String locId) {
-    final parts = <String>[];
-    String? current = locId;
-
-    while (current != null) {
-      final cur = current!;
-      final loc = locations.where((l) => l.id == cur).firstOrNull;
-      if (loc == null) break;
-      parts.insert(0, loc.name);
-      current = loc.parentId;
-    }
-
-    return parts.join(' > ');
-  }
+  String _buildPath(List<Location> locations, String locId) =>
+      locations.where((location) => location.id == locId).firstOrNull?.name ??
+      '';
 }
 
 class _ItemPhotoGallery extends StatelessWidget {
@@ -296,10 +418,25 @@ class _ItemPhotoGallery extends StatelessWidget {
     final repo = ItemImageRepository();
     final images = repo.getByItemId(itemId);
 
-    if (images.isEmpty) return const SizedBox.shrink();
+    if (images.isEmpty) {
+      return Container(
+        height: 200,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Center(
+          child: Icon(
+            Icons.inventory_2_outlined,
+            size: 52,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      );
+    }
 
     return SizedBox(
-      height: 200,
+      height: 240,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         itemCount: images.length,
@@ -310,13 +447,14 @@ class _ItemPhotoGallery extends StatelessWidget {
             padding: const EdgeInsets.only(right: 8),
             child: GestureDetector(
               onTap: () => _showFullScreen(context, images, index),
+              onLongPress: () => _showPhotoActions(context, img.filePath),
               child: Hero(
                 tag: img.id,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.file(
                     File(img.filePath),
-                    width: 200,
+                    width: 260,
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -329,7 +467,10 @@ class _ItemPhotoGallery extends StatelessWidget {
   }
 
   void _showFullScreen(
-      BuildContext context, List<ItemImage> images, int initialIndex) {
+    BuildContext context,
+    List<ItemImage> images,
+    int initialIndex,
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -346,8 +487,10 @@ class _ItemPhotoGallery extends StatelessWidget {
               return Hero(
                 tag: images[i].id,
                 child: InteractiveViewer(
-                  child: Center(
-                    child: Image.file(File(images[i].filePath)),
+                  child: GestureDetector(
+                    onLongPress: () =>
+                        _showPhotoActions(context, images[i].filePath),
+                    child: Center(child: Image.file(File(images[i].filePath))),
                   ),
                 ),
               );
@@ -356,5 +499,48 @@ class _ItemPhotoGallery extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _saveToGallery(BuildContext context, String imagePath) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final result = await SaverGallery.saveFile(
+        filePath: imagePath,
+        fileName: p.basename(imagePath),
+        albumPath: 'Orangze',
+        skipIfExists: false,
+      );
+      if (!context.mounted) return;
+      final message = result.isSuccess
+          ? l10n.photoSavedToGallery
+          : l10n.photoSaveToGalleryFailed(
+              result.errorMessage ?? 'Unknown error',
+            );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.photoSaveToGalleryFailed('$error'))),
+      );
+    }
+  }
+
+  Future<void> _showPhotoActions(BuildContext context, String imagePath) async {
+    final l10n = AppLocalizations.of(context);
+    final shouldSave = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.download),
+          title: Text(l10n.savePhotoToGallery),
+          onTap: () => Navigator.pop(sheetContext, true),
+        ),
+      ),
+    );
+    if (shouldSave == true && context.mounted) {
+      await _saveToGallery(context, imagePath);
+    }
   }
 }

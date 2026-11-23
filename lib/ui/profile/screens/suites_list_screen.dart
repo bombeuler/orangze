@@ -22,23 +22,48 @@ class SuitesListScreen extends StatelessWidget {
             if (state.suites.isEmpty) {
               return EmptyState(
                 icon: Icons.widgets_outlined,
-                message: 'No suites yet',
+                message: l10n.noSuites,
                 hint: l10n.noSuitesHint,
+                actionLabel: l10n.addSuite,
+                onAction: () => context.push('/profile/suites/add'),
               );
             }
 
             return ListView.builder(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
               itemCount: state.suites.length,
               itemBuilder: (context, index) {
                 final suite = state.suites[index];
-                return Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.widgets, size: 32),
-                    title: Text(suite.name),
-                    subtitle: Text('${suite.memberItemIds.length} members'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/profile/suites/${suite.id}'),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      leading: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          Icons.widgets_outlined,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      title: Text(
+                        suite.name,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      subtitle: Text(
+                        '${suite.memberItemIds.length} ${l10n.suiteMembers}',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/profile/suites/${suite.id}'),
+                    ),
                   ),
                 );
               },
@@ -47,9 +72,10 @@ class SuitesListScreen extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         },
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/profile/suites/add'),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: Text(l10n.addSuite),
       ),
     );
   }

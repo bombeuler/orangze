@@ -31,7 +31,11 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/dist/
 /coverage/
+/.mimosa/
+/.zcode/
+web/auto-code-image-*.png
 
 # Symbolication related
 app.*.symbols
@@ -43,3 +47,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android release signing credentials
+/android/key.properties
+*.jks

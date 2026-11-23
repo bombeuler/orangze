@@ -1,27 +1,28 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../bloc/location/location_bloc.dart';
-import '../../../../bloc/location/location_event.dart';
-import '../../../../bloc/location/location_state.dart';
-import '../../../../bloc/space/space_bloc.dart';
-import '../../../../bloc/space/space_state.dart';
-import '../../../../bloc/item/item_bloc.dart';
-import '../../../../bloc/item/item_state.dart';
-import '../../../../bloc/settings/settings_bloc.dart';
-import '../../../../bloc/settings/settings_state.dart';
-import '../../../../data/models/location.dart';
-import '../../../../data/models/item.dart';
-import '../../../../l10n/l10n.dart';
-import '../../common/widgets/empty_state.dart';
+import '../../../bloc/item/item_bloc.dart';
+import '../../../bloc/item/item_event.dart';
+import '../../../bloc/item/item_state.dart';
+import '../../../bloc/location/location_bloc.dart';
+import '../../../bloc/location/location_event.dart';
+import '../../../bloc/location/location_state.dart';
+import '../../../bloc/settings/settings_bloc.dart';
+import '../../../bloc/settings/settings_state.dart';
+import '../../../data/models/location.dart';
+import '../../../core/utils/sort_utils.dart';
+import '../../../l10n/l10n.dart';
 import '../../common/widgets/confirm_dialog.dart';
+import '../../common/widgets/empty_state.dart';
 
 class LocationTreeScreen extends StatefulWidget {
+  const LocationTreeScreen({super.key, required this.spaceId});
+
   final String spaceId;
-  final String? parentId;
-  const LocationTreeScreen({super.key, required this.spaceId, this.parentId});
+
   @override
   State<LocationTreeScreen> createState() => _LocationTreeScreenState();
 }
@@ -36,155 +37,197 @@ class _LocationTreeScreenState extends State<LocationTreeScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return BlocBuilder<SettingsBloc, SettingsState>(
-      builder: (context, settingsState) {
-        final activeIdentity = settingsState is SettingsLoaded
-            ? settingsState.settings.activeIdentity
-            : null;
-
-        return BlocBuilder<LocationBloc, LocationState>(
-          builder: (context, locState) {
-            if (locState is! LocationsLoaded) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return BlocListener<LocationBloc, LocationState>(
+      listenWhen: (_, state) => state is LocationsLoaded,
+      listener: (context, _) => context.read<ItemBloc>().add(LoadItems()),
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.locations)),
+        body: BlocBuilder<LocationBloc, LocationState>(
+          builder: (context, locationState) {
+            if (locationState is! LocationsLoaded) {
+              return const Center(child: CircularProgressIndicator());
             }
-            final allLocs = locState.locations.where((l) => l.spaceId == widget.spaceId).toList();
-            String? parentFilter = widget.parentId;
-            final visibleLocs = allLocs.where((l) {
-              if (parentFilter == null) return l.parentId == null;
-              return l.parentId == parentFilter;
-            }).toList();
-
-            return Scaffold(
-              appBar: AppBar(title: Text(_buildTitle(allLocs, parentFilter))),
-              body: BlocBuilder<ItemBloc, ItemState>(
-                builder: (context, itemState) {
-                  var allItems = itemState is ItemsLoaded ? itemState.items : <Item>[];
-                  if (activeIdentity != null) {
-                    allItems = allItems.where((i) => i.identity == activeIdentity).toList();
-                  }
-                  if (visibleLocs.isEmpty) {
-                    return EmptyState(icon: Icons.folder_open_outlined, message: l10n.noLocations);
-                  }
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(10),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 200, childAspectRatio: 0.85,
-                      crossAxisSpacing: 10, mainAxisSpacing: 10,
+            final locations =
+                locationState.locations
+                    .where((location) => location.spaceId == widget.spaceId)
+                    .toList()
+                  ..sort(
+                    (left, right) => compareNames(
+                      leftName: left.name,
+                      leftId: left.id,
+                      rightName: right.name,
+                      rightId: right.id,
                     ),
-                    itemCount: visibleLocs.length,
-                    itemBuilder: (_, index) {
-                      final loc = visibleLocs[index];
-                      final hasChildren = allLocs.where((l) => l.parentId == loc.id).isNotEmpty;
-                      final count = _countRecursive(loc.id, allLocs, allItems);
-                      return _LocationCard(
-                        location: loc, hasChildren: hasChildren, itemCount: count,
-                        onTap: () => context.push('/spaces/${widget.spaceId}/${loc.id}'),
-                        onLongPress: () => _showMenu(loc),
+                  );
+            if (locations.isEmpty) {
+              return EmptyState(
+                icon: Icons.place_outlined,
+                message: l10n.noLocations,
+              );
+            }
+            return BlocBuilder<SettingsBloc, SettingsState>(
+              builder: (context, settingsState) =>
+                  BlocBuilder<ItemBloc, ItemState>(
+                    builder: (context, itemState) {
+                      final identity = settingsState is SettingsLoaded
+                          ? settingsState.settings.activeIdentity
+                          : null;
+                      final items = itemState is ItemsLoaded
+                          ? itemState.items
+                                .where(
+                                  (item) =>
+                                      identity == null ||
+                                      item.identity == identity,
+                                )
+                                .toList()
+                          : const [];
+                      return GridView.builder(
+                        padding: const EdgeInsets.all(12),
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 190,
+                              childAspectRatio: .64,
+                              crossAxisSpacing: 10,
+                              mainAxisSpacing: 10,
+                            ),
+                        itemCount: locations.length,
+                        itemBuilder: (_, index) {
+                          final location = locations[index];
+                          final count = items
+                              .where((item) => item.locationId == location.id)
+                              .length;
+                          return _LocationCard(
+                            location: location,
+                            itemCount: count,
+                            onTap: () => context.push(
+                              '/spaces/${widget.spaceId}/${location.id}/edit',
+                            ),
+                            onLongPress: () => _showMenu(location),
+                          );
+                        },
                       );
                     },
-                  );
-                },
-              ),
-              floatingActionButton: FloatingActionButton(
-                onPressed: () => context.push('/spaces/${widget.spaceId}/locations/add'),
-                child: const Icon(Icons.add),
-              ),
+                  ),
             );
           },
-        );
-      },
+        ),
+        floatingActionButton: FloatingActionButton(
+          key: const ValueKey('add_location_fab'),
+          onPressed: () =>
+              context.push('/spaces/${widget.spaceId}/locations/add'),
+          child: const Icon(Icons.add),
+        ),
+      ),
     );
   }
 
-  int _countRecursive(String id, List<Location> locs, List<Item> items) {
-    int c = items.where((i) => i.locationId == id).length;
-    for (final ch in locs.where((l) => l.parentId == id)) c += _countRecursive(ch.id, locs, items);
-    return c;
-  }
-
-  String _buildTitle(List<Location> locs, String? parentFilter) {
-    final state = context.read<SpaceBloc>().state;
-    final parts = <String>[];
-    String? cur = parentFilter;
-    String? spaceId;
-    while (cur != null) {
-      final c = cur;
-      final loc = locs.where((l) => l.id == c).firstOrNull;
-      if (loc == null) break;
-      parts.insert(0, loc.name);
-      spaceId = loc.spaceId;
-      cur = loc.parentId;
-    }
-    if (state is SpacesLoaded && spaceId != null) {
-      final sp = state.spaces.where((s) => s.id == spaceId).firstOrNull;
-      if (sp != null) parts.insert(0, sp.name);
-    }
-    return parts.isNotEmpty ? parts.join(' > ') : AppLocalizations.of(context).locations;
-  }
-
-  void _showMenu(Location loc) {
+  void _showMenu(Location location) {
     final l10n = AppLocalizations.of(context);
-    showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ListTile(leading: const Icon(Icons.edit), title: Text(l10n.editLocation),
-          onTap: () { Navigator.pop(ctx); context.push('/spaces/${widget.spaceId}/${loc.id}/edit'); }),
-        ListTile(leading: const Icon(Icons.add), title: const Text('Add sub-location'),
-          onTap: () { Navigator.pop(ctx); context.push('/spaces/${widget.spaceId}/locations/add'); }),
-        ListTile(leading: const Icon(Icons.delete, color: Colors.red),
-          title: Text(l10n.deleteLocation, style: const TextStyle(color: Colors.red)),
-          onTap: () async {
-            Navigator.pop(ctx);
-            final ok = await showConfirmDialog(context, title: l10n.deleteLocation,
-                message: l10n.deleteLocationConfirm, confirmText: l10n.delete);
-            if (ok == true && context.mounted) context.read<LocationBloc>().add(DeleteLocation(loc.id));
-          }),
-      ],
-    )));
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l10n.editLocation),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                context.push('/spaces/${widget.spaceId}/${location.id}/edit');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: Text(
+                l10n.deleteLocation,
+                style: const TextStyle(color: Colors.red),
+              ),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final confirmed = await showConfirmDialog(
+                  context,
+                  title: l10n.deleteLocation,
+                  message: l10n.deleteLocationConfirm,
+                  confirmText: l10n.delete,
+                );
+                if (confirmed == true && mounted) {
+                  context.read<LocationBloc>().add(DeleteLocation(location.id));
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
 class _LocationCard extends StatelessWidget {
+  const _LocationCard({
+    required this.location,
+    required this.itemCount,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
   final Location location;
-  final bool hasChildren;
   final int itemCount;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
-  const _LocationCard({required this.location, required this.hasChildren, required this.itemCount, required this.onTap, required this.onLongPress});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final color = location.color != null ? Color(location.color!) : colors.primary;
-    final hasPhoto = location.photoPath != null;
+    final color = location.color == null
+        ? Theme.of(context).colorScheme.primary
+        : Color(location.color!);
+    final file = location.photoPath == null ? null : File(location.photoPath!);
     return Card(
-      clipBehavior: Clip.antiAlias, elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colors.outlineVariant.withAlpha(80))),
-      child: InkWell(onTap: onTap, onLongPress: onLongPress,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(height: 132,
-            child: hasPhoto
-                ? Image.file(File(location.photoPath!), fit: BoxFit.cover)
-                : Container(color: color.withAlpha(20),
-                    child: Center(child: Icon(hasChildren ? Icons.folder : Icons.inventory_2,
-                        size: 36, color: color.withAlpha(150))))),
-          Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min, children: [
-            Text(location.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Row(children: [
-              Text('$itemCount items', style: TextStyle(fontSize: 11, color: colors.outline)),
-              if (hasChildren) ...[
-                const SizedBox(width: 6),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(color: colors.tertiaryContainer, borderRadius: BorderRadius.circular(4)),
-                    child: Text('sub', style: TextStyle(fontSize: 9, color: colors.onTertiaryContainer))),
-              ],
-            ]),
-          ])),
-        ]),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: file == null
+                  ? ColoredBox(
+                      color: color.withAlpha(24),
+                      child: Icon(Icons.place_outlined, size: 40, color: color),
+                    )
+                  : Image.file(
+                      file,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => ColoredBox(
+                        color: color.withAlpha(24),
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          size: 40,
+                          color: color,
+                        ),
+                      ),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Text(
+                location.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              child: Text(
+                '$itemCount items',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

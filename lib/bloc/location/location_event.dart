@@ -1,19 +1,10 @@
-import '../../data/models/location.dart';
-
 abstract class LocationEvent {}
 
 class LoadLocations extends LocationEvent {}
 
-class LoadLocationsBySpace extends LocationEvent {
-  final String spaceId;
-
-  LoadLocationsBySpace(this.spaceId);
-}
-
 class AddLocation extends LocationEvent {
   final String name;
   final String spaceId;
-  final String? parentId;
   final int? icon;
   final int? color;
   final String? photoPath;
@@ -21,7 +12,6 @@ class AddLocation extends LocationEvent {
   AddLocation({
     required this.name,
     required this.spaceId,
-    this.parentId,
     this.icon,
     this.color,
     this.photoPath,
@@ -29,9 +19,19 @@ class AddLocation extends LocationEvent {
 }
 
 class UpdateLocation extends LocationEvent {
-  final Location location;
+  final String id;
+  final String name;
+  final int? icon;
+  final int? color;
+  final String? photoPath;
 
-  UpdateLocation(this.location);
+  UpdateLocation({
+    required this.id,
+    required this.name,
+    this.icon,
+    this.color,
+    this.photoPath,
+  });
 }
 
 class DeleteLocation extends LocationEvent {

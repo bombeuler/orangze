@@ -25,7 +25,10 @@ class ReminderBloc extends Bloc<ReminderEvent, ReminderState> {
     }
   }
 
-  Future<void> _onAddReminder(AddReminder event, Emitter<ReminderState> emit) async {
+  Future<void> _onAddReminder(
+    AddReminder event,
+    Emitter<ReminderState> emit,
+  ) async {
     final reminder = Reminder(
       id: generateId(),
       itemId: event.itemId,

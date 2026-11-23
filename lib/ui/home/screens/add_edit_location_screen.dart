@@ -1,13 +1,13 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../bloc/location/location_bloc.dart';
 import '../../../bloc/location/location_event.dart';
 import '../../../bloc/location/location_state.dart';
-import '../../../data/models/location.dart';
-import '../../../data/services/image_service.dart';
 import '../../../data/services/image_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/color_picker.dart';
@@ -15,53 +15,58 @@ import '../../common/widgets/icon_picker.dart';
 import '../../common/widgets/image_picker_sheet.dart';
 
 class AddEditLocationScreen extends StatefulWidget {
-  final String spaceId;
-  final String? locationId;
-
   const AddEditLocationScreen({
     super.key,
     required this.spaceId,
     this.locationId,
   });
 
+  final String spaceId;
+  final String? locationId;
+
   @override
   State<AddEditLocationScreen> createState() => _AddEditLocationScreenState();
 }
 
 class _AddEditLocationScreenState extends State<AddEditLocationScreen> {
-  late final TextEditingController _nameController;
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   int? _selectedIcon;
   int? _selectedColor;
   String? _photoPath;
-  bool get isEditing => widget.locationId != null;
+  String? _originalPhotoPath;
+  String? _newPhotoPath;
+  bool _saved = false;
+  bool _isSaving = false;
+
+  bool get _isEditing => widget.locationId != null;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
-
-    if (isEditing) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final state = context.read<LocationBloc>().state;
-        if (state is LocationsLoaded) {
-          final loc = state.locations
-              .where((l) => l.id == widget.locationId)
-              .firstOrNull;
-          if (loc != null) {
-            _nameController.text = loc.name;
-            setState(() {
-              _selectedIcon = loc.icon;
-              _selectedColor = loc.color;
-              _photoPath = loc.photoPath;
-            });
-          }
-        }
+    if (!_isEditing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final state = context.read<LocationBloc>().state;
+      if (state is! LocationsLoaded) return;
+      final location = state.locations
+          .where((value) => value.id == widget.locationId)
+          .firstOrNull;
+      if (location == null || !mounted) return;
+      setState(() {
+        _nameController.text = location.name;
+        _selectedIcon = location.icon;
+        _selectedColor = location.color;
+        _photoPath = location.photoPath;
+        _originalPhotoPath = location.photoPath;
       });
-    }
+    });
   }
 
   @override
   void dispose() {
+    if (!_saved && _newPhotoPath != null) {
+      ImageService().deleteImagePath(_newPhotoPath);
+    }
     _nameController.dispose();
     super.dispose();
   }
@@ -69,146 +74,186 @@ class _AddEditLocationScreenState extends State<AddEditLocationScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? l10n.editLocation : l10n.addLocation),
-        actions: [
-          TextButton(
-            onPressed: _save,
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Photo
-            if (_photoPath != null) ...[
-              Align(
-                child: Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.file(
-                        File(_photoPath!),
-                        width: 200,
-                        height: 150,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: GestureDetector(
-                        onTap: () => setState(() => _photoPath = null),
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.black54,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.close, color: Colors.white, size: 20),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // Photo button
-            OutlinedButton.icon(
-              onPressed: () => _pickPhoto(context),
-              icon: Icon(_photoPath != null ? Icons.swap_horiz : Icons.add_a_photo),
-              label: Text(_photoPath != null ? l10n.removePhoto : l10n.photo),
-            ),
-
-            const SizedBox(height: 16),
-            TextField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: l10n.locationName,
-                hintText: l10n.locationNameHint,
-                border: const OutlineInputBorder(),
-              ),
-              autofocus: !isEditing,
-            ),
-            const SizedBox(height: 24),
-            Text(l10n.selectIcon, style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            IconPicker(
-              selectedIcon: _selectedIcon,
-              onIconSelected: (icon) => setState(() => _selectedIcon = icon),
-            ),
-            const SizedBox(height: 24),
-            Text(l10n.selectColor, style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            ColorPicker(
-              selectedColor: _selectedColor,
-              onColorSelected: (color) => setState(() => _selectedColor = color),
+    return BlocListener<LocationBloc, LocationState>(
+      listener: (context, state) {
+        if (state is LocationSaved) {
+          _saved = true;
+          if (_originalPhotoPath != _photoPath) {
+            ImageService().deleteImagePath(_originalPhotoPath);
+          }
+          context.pop();
+        } else if (state is LocationError && _isSaving) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(state.message)));
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_isEditing ? l10n.editLocation : l10n.addLocation),
+          actions: [
+            TextButton(
+              key: const ValueKey('location_save_button'),
+              onPressed: _isSaving ? null : _save,
+              child: Text(_isSaving ? l10n.saving : l10n.save),
             ),
           ],
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: _buildPhotoPicker(context, l10n)),
+                const SizedBox(height: 20),
+                TextFormField(
+                  key: const ValueKey('location_name_field'),
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    labelText: l10n.locationName,
+                    hintText: l10n.locationNameHint,
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? l10n.enterLocationName
+                      : null,
+                  autofocus: !_isEditing,
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  l10n.selectIcon,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                IconPicker(
+                  selectedIcon: _selectedIcon,
+                  onIconSelected: (icon) =>
+                      setState(() => _selectedIcon = icon),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  l10n.selectColor,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                ColorPicker(
+                  selectedColor: _selectedColor,
+                  onColorSelected: (color) =>
+                      setState(() => _selectedColor = color),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  void _pickPhoto(BuildContext context) {
+  Widget _buildPhotoPicker(BuildContext context, AppLocalizations l10n) =>
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 200,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: _photoPath == null
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
+                      ),
+                      child: const Icon(Icons.add_a_photo_outlined, size: 40),
+                    )
+                  : Image.file(
+                      File(_photoPath!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.broken_image_outlined),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _pickPhoto,
+            icon: Icon(
+              _photoPath == null ? Icons.add_a_photo : Icons.swap_horiz,
+            ),
+            label: Text(_photoPath == null ? l10n.photo : l10n.removePhoto),
+          ),
+        ],
+      );
+
+  Future<void> _pickPhoto() async {
     if (_photoPath != null) {
+      final path = _photoPath;
       setState(() => _photoPath = null);
+      if (path == _newPhotoPath) {
+        await ImageService().deleteImagePath(path);
+        _newPhotoPath = null;
+      }
       return;
     }
-    final imageService = context.read<ImageService>();
+    if (!mounted) return;
     showImagePickerSheet(
       context,
-      onCamera: () async {
-        final path = await imageService.pickAndSaveLocationPhoto();
-        if (path != null) {
-          setState(() => _photoPath = path);
-        }
-      },
-      onGallery: () async {
-        final path = await imageService.pickLocationPhotoFromGallery();
-        if (path != null) {
-          setState(() => _photoPath = path);
-        }
-      },
+      onCamera: () => _selectPhoto(ImageSource.camera),
+      onGallery: () => _selectPhoto(ImageSource.gallery),
+      showCamera: !Platform.isLinux,
     );
   }
 
-  void _save() {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return;
-
-    if (isEditing) {
-      final state = context.read<LocationBloc>().state;
-      if (state is LocationsLoaded) {
-        final loc = state.locations
-            .where((l) => l.id == widget.locationId)
-            .firstOrNull;
-        if (loc != null) {
-          loc.name = name;
-          loc.icon = _selectedIcon;
-          loc.color = _selectedColor;
-          loc.photoPath = _photoPath;
-          context.read<LocationBloc>().add(UpdateLocation(loc));
-        }
+  Future<void> _selectPhoto(ImageSource source) async {
+    try {
+      final path = await context.read<ImageService>().pickImage(source);
+      if (path == null || !mounted) return;
+      if (_newPhotoPath != null && _newPhotoPath != path) {
+        await ImageService().deleteImagePath(_newPhotoPath);
       }
+      setState(() {
+        _photoPath = path;
+        _newPhotoPath = path;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).cameraOrLibraryUnavailable,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _save() {
+    if (_isSaving || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _isSaving = true);
+    final name = _nameController.text.trim();
+    if (_isEditing) {
+      context.read<LocationBloc>().add(
+        UpdateLocation(
+          id: widget.locationId!,
+          name: name,
+          icon: _selectedIcon,
+          color: _selectedColor,
+          photoPath: _photoPath,
+        ),
+      );
     } else {
       context.read<LocationBloc>().add(
-            AddLocation(
-              name: name,
-              spaceId: widget.spaceId,
-              icon: _selectedIcon,
-              color: _selectedColor,
-              photoPath: _photoPath,
-            ),
-          );
+        AddLocation(
+          name: name,
+          spaceId: widget.spaceId,
+          icon: _selectedIcon,
+          color: _selectedColor,
+          photoPath: _photoPath,
+        ),
+      );
     }
-
-    if (context.canPop()) context.pop();
   }
 }

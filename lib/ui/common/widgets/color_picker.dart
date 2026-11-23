@@ -37,9 +37,9 @@ class ColorPicker extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: colors.map((color) {
-        final isSelected = selectedColor == color.value;
+        final isSelected = selectedColor == color.toARGB32();
         return GestureDetector(
-          onTap: () => onColorSelected(color.value),
+          onTap: () => onColorSelected(color.toARGB32()),
           child: Container(
             width: 36,
             height: 36,
@@ -47,7 +47,10 @@ class ColorPicker extends StatelessWidget {
               color: color,
               shape: BoxShape.circle,
               border: isSelected
-                  ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3)
+                  ? Border.all(
+                      color: Theme.of(context).colorScheme.primary,
+                      width: 3,
+                    )
                   : null,
             ),
             child: isSelected

@@ -76,6 +76,24 @@ class ImageService {
     return saveImageToAppDir(xfile.path);
   }
 
+  Future<String?> pickIdentityAvatar() async {
+    return pickImage(ImageSource.gallery);
+  }
+
+  Future<String?> pickImage(ImageSource source) async {
+    final xfile = await _picker.pickImage(
+      source: source,
+      maxWidth: 1920,
+      maxHeight: 1920,
+    );
+    if (xfile == null) return null;
+    return saveImageToAppDir(xfile.path);
+  }
+
+  Future<void> deleteImagePath(String? path) async {
+    if (path != null) await deleteImageFile(path);
+  }
+
   Future<void> deleteImage(ItemImage image) async {
     await deleteImageFile(image.filePath);
     await _imageRepo.delete(image.id);

@@ -21,6 +21,7 @@ class SuiteAdapter extends TypeAdapter<Suite> {
       name: fields[1] as String,
       memberItemIds: (fields[2] as List?)?.cast<String>(),
       coverItemId: fields[3] as String?,
+      identity: fields[6] as String,
       createdAt: fields[4] as DateTime?,
       updatedAt: fields[5] as DateTime?,
     );
@@ -29,7 +30,7 @@ class SuiteAdapter extends TypeAdapter<Suite> {
   @override
   void write(BinaryWriter writer, Suite obj) {
     writer
-      ..writeByte(6)
+      ..writeByte(7)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -41,7 +42,9 @@ class SuiteAdapter extends TypeAdapter<Suite> {
       ..writeByte(4)
       ..write(obj.createdAt)
       ..writeByte(5)
-      ..write(obj.updatedAt);
+      ..write(obj.updatedAt)
+      ..writeByte(6)
+      ..write(obj.identity);
   }
 
   @override
@@ -66,6 +69,7 @@ Suite _$SuiteFromJson(Map<String, dynamic> json) => Suite(
           ?.map((e) => e as String)
           .toList(),
       coverItemId: json['coverItemId'] as String?,
+      identity: json['identity'] as String? ?? '',
       createdAt: json['createdAt'] == null
           ? null
           : DateTime.parse(json['createdAt'] as String),
@@ -81,4 +85,5 @@ Map<String, dynamic> _$SuiteToJson(Suite instance) => <String, dynamic>{
       'coverItemId': instance.coverItemId,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt.toIso8601String(),
+      'identity': instance.identity,
     };

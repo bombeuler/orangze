@@ -33,6 +33,11 @@ class IconPicker extends StatelessWidget {
     Icons.phone_android,
   ];
 
+  static IconData iconForCodePoint(int codePoint) {
+    return icons.where((icon) => icon.codePoint == codePoint).firstOrNull ??
+        Icons.home;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Wrap(
