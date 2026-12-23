@@ -53,12 +53,9 @@ class _ItemMultiSelectPickerScreenState
   @override
   void initState() {
     super.initState();
-    for (final image in ItemImageRepository().getAll()) {
-      final current = _primaryImages[image.itemId];
-      if (current == null || image.sortOrder < current.sortOrder) {
-        _primaryImages[image.itemId] = image;
-      }
-    }
+    _primaryImages.addAll(
+      context.read<ItemImageRepository>().primaryByItemId(),
+    );
   }
 
   @override

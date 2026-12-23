@@ -11,7 +11,6 @@ import '../../../bloc/suite/suite_event.dart';
 import '../../../bloc/suite/suite_state.dart';
 import '../../../data/models/suite.dart';
 import '../../../data/models/item.dart';
-import '../../../data/models/item_image.dart';
 import '../../../data/models/location.dart';
 import '../../../data/models/space.dart';
 import '../../../data/repositories/item_image_repository.dart';
@@ -56,7 +55,10 @@ class _SuitesHubScreenState extends State<SuitesHubScreen> {
                   : <Suite>[];
               final bag = identity == null
                   ? null
-                  : DailySuitePlanRepository().getByDate(identity, _date);
+                  : context.read<DailySuitePlanRepository>().getByDate(
+                      identity,
+                      _date,
+                    );
               return Scaffold(
                 floatingActionButton: _library
                     ? FloatingActionButton.extended(
@@ -318,13 +320,9 @@ class _DailyPlan extends StatelessWidget {
         final spaces = spaceState is SpacesLoaded
             ? spaceState.spaces
             : <Space>[];
-        final primaryImages = <String, ItemImage>{};
-        for (final image in ItemImageRepository().getAll()) {
-          final current = primaryImages[image.itemId];
-          if (current == null || image.sortOrder < current.sortOrder) {
-            primaryImages[image.itemId] = image;
-          }
-        }
+        final primaryImages = context
+            .read<ItemImageRepository>()
+            .primaryByItemId();
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
           children: [

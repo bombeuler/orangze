@@ -374,7 +374,7 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
               rightId: right.id,
             ),
           );
-    final images = _primaryImages();
+    final imagesByItem = context.read<ItemImageRepository>().groupByItemId();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -440,7 +440,8 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                   itemCount: items.length,
                   itemBuilder: (_, index) => _SpaceItemGridTile(
                     item: items[index],
-                    imagePath: images[items[index].id],
+                    imagePath:
+                        imagesByItem[items[index].id]?.firstOrNull?.filePath,
                     locationPath: _locationPath(
                       items[index].locationId,
                       locations,
@@ -472,6 +473,7 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                         item.categoryId,
                         categories,
                       ),
+                      images: imagesByItem[item.id] ?? const [],
                       selected: _selectedIds.contains(item.id),
                       selectionMode: _selectionMode,
                       onSelectionChanged: (_) => _selectItem(item.id),
@@ -662,15 +664,6 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
     );
     final fallback = spaceLocations.first;
     context.push('/items/add', extra: fallback.id);
-  }
-
-  Map<String, String> _primaryImages() {
-    final images = <String, String>{};
-    for (final image in ItemImageRepository().getAll()) {
-      if (!images.containsKey(image.itemId))
-        images[image.itemId] = image.filePath;
-    }
-    return images;
   }
 
   String? _locationPath(String id, List<Location> locations) =>

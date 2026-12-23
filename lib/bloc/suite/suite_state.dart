@@ -19,3 +19,5 @@ class SuiteError extends SuiteState {
 }
 
 class SuiteSaved extends SuiteState {}
+
+class SuiteMembersMoved extends SuiteState {}

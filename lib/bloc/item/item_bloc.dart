@@ -15,24 +15,26 @@ import 'item_state.dart';
 class ItemBloc extends Bloc<ItemEvent, ItemState> {
   final ItemRepository _repo;
   final LocationRepository _locationRepo;
+  final SuiteRepository _suiteRepo;
   final DailySuitePlanRepository _dailyPlanRepo;
   final ItemBulkService _bulkService;
 
   ItemBloc(
     this._repo,
     this._locationRepo,
-    SuiteRepository suiteRepo,
+    this._suiteRepo,
     this._dailyPlanRepo, [
     ReminderRepository? reminderRepo,
     CategoryRepository? categoryRepo,
+    ImageService? imageService,
   ]) : _bulkService = ItemBulkService(
          _repo,
          _locationRepo,
          categoryRepo ?? CategoryRepository(),
-         suiteRepo,
+         _suiteRepo,
          _dailyPlanRepo,
          reminderRepo ?? ReminderRepository(),
-         ImageService(),
+         imageService ?? ImageService(),
        ),
        super(ItemInitial()) {
     on<LoadItems>(_onLoadItems);
@@ -83,6 +85,7 @@ class ItemBloc extends Bloc<ItemEvent, ItemState> {
     try {
       if (event.previousIdentity != null &&
           event.previousIdentity != event.item.identity) {
+        await _suiteRepo.removeItemFromAllSuites(event.item.id);
         if (event.item.identity == null) {
           await _dailyPlanRepo.removeItemFromAllPlans(event.item.id);
         } else {

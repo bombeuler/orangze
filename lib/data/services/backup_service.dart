@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
@@ -47,7 +48,7 @@ class BackupResult {
 
 class BackupService {
   static const _maxArchiveBytes = 100 * 1024 * 1024;
-  static const _maxArchiveEntries = 500;
+  static const _maxArchiveEntries = 5000;
   static const _maxUncompressedBytes = 250 * 1024 * 1024;
   static const _maxDataJsonBytes = 5 * 1024 * 1024;
   static const _maxImageBytes = 20 * 1024 * 1024;
@@ -146,8 +147,9 @@ class BackupService {
       }
 
       onProgress?.call('Collecting images...', 0.25);
-      final archive = Archive();
-      archive.addFile(ArchiveFile('data.json', jsonBytes.length, jsonBytes));
+      final archiveEntries = <({String name, Uint8List bytes})>[
+        (name: 'data.json', bytes: Uint8List.fromList(jsonBytes)),
+      ];
 
       final imageEntries = imageSources.entries.toList();
       if (imageEntries.length + 1 > _maxArchiveEntries) {
@@ -180,9 +182,7 @@ class BackupService {
         if (actualUncompressedBytes > _maxUncompressedBytes) {
           throw const FormatException('Backup expands to too much data');
         }
-        archive.addFile(
-          ArchiveFile('images/${entry.key}', fileBytes.length, fileBytes),
-        );
+        archiveEntries.add((name: 'images/${entry.key}', bytes: fileBytes));
         onProgress?.call(
           'Packing image ${i + 1}/${imageEntries.length}...',
           0.25 +
@@ -193,7 +193,9 @@ class BackupService {
       }
 
       onProgress?.call('Compressing...', 0.65);
-      final zipBytes = ZipEncoder().encode(archive);
+      final zipBytes = await Isolate.run(
+        () => _encodeBackupArchive(archiveEntries),
+      );
       if (zipBytes == null) {
         return const BackupResult(
           success: false,
@@ -211,7 +213,7 @@ class BackupService {
             dialogTitle: 'Save Backup',
             fileName:
                 'orangze_backup_${DateTime.now().millisecondsSinceEpoch}.orangze',
-            bytes: Uint8List.fromList(zipBytes),
+            bytes: zipBytes,
           );
       if (result == null) {
         return const BackupResult(success: false, message: 'Cancelled');
@@ -238,23 +240,19 @@ class BackupService {
       if (!await file.exists()) return null;
       if (await file.length() > _maxArchiveBytes) return null;
       final bytes = await file.readAsBytes();
-      final archive = ZipDecoder().decodeBytes(bytes);
-      _validateArchiveLimits(archive);
-      final dataEntry = archive.findFile('data.json');
-      if (dataEntry == null) return null;
-      final jsonStr = utf8.decode(dataEntry.content as List<int>);
+      final decoded = await _decodeArchiveOffThread(bytes);
+      if (decoded.dataJsonBytes == null) return null;
+      final jsonStr = utf8.decode(decoded.dataJsonBytes!);
       final data = jsonDecode(jsonStr) as Map<String, dynamic>;
-      _validateBackupStructure(data, archive);
-      _validatePreviewData(data, archive);
+      _validateBackupStructure(data, decoded.dataJsonCount);
+      _validatePreviewData(data, decoded.imageEntries);
       return BackupMeta(
         version: data['version'] ?? '?',
         exportedAt: data['exportedAt'] ?? '?',
         spaceCount: (data['spaces'] as List?)?.length ?? 0,
         locationCount: (data['locations'] as List?)?.length ?? 0,
         itemCount: (data['items'] as List?)?.length ?? 0,
-        imageCount: archive.files
-            .where((f) => f.name.startsWith('images/') && f.size > 0)
-            .length,
+        imageCount: decoded.imageEntries.length,
         tagCount: (data['tags'] as List?)?.length ?? 0,
         suiteCount: (data['suites'] as List?)?.length ?? 0,
         reminderCount: (data['reminders'] as List?)?.length ?? 0,
@@ -302,21 +300,20 @@ class BackupService {
         );
       }
       final bytes = await file.readAsBytes();
-      final archive = ZipDecoder().decodeBytes(bytes);
-      _validateArchiveLimits(archive);
+      final decoded = await _decodeArchiveOffThread(bytes);
 
       onProgress?.call('Extracting...', 0.1);
-      final entry = archive.findFile('data.json');
-      if (entry == null) {
+      final dataJsonBytes = decoded.dataJsonBytes;
+      if (dataJsonBytes == null) {
         return const BackupResult(
           success: false,
           message: 'data.json not found',
         );
       }
 
-      final jsonStr = utf8.decode(entry.content as List<int>);
+      final jsonStr = utf8.decode(dataJsonBytes);
       final data = jsonDecode(jsonStr) as Map<String, dynamic>;
-      _validateBackupStructure(data, archive);
+      _validateBackupStructure(data, decoded.dataJsonCount);
       if (data['version'] != '1.0.0') {
         return const BackupResult(
           success: false,
@@ -359,9 +356,7 @@ class BackupService {
         settings,
       );
 
-      final imgEntries = archive.files
-          .where((f) => f.name.startsWith('images/') && f.size > 0)
-          .toList();
+      final imgEntries = decoded.imageEntries;
       onProgress?.call('Preparing ${imgEntries.length} images...', 0.15);
       final archiveImages = <String, List<int>>{};
       for (final e in imgEntries) {
@@ -369,7 +364,7 @@ class BackupService {
         if (archiveImages.containsKey(fileName)) {
           throw const FormatException('Backup contains duplicate image names');
         }
-        archiveImages[fileName] = e.content as List<int>;
+        archiveImages[fileName] = e.bytes;
       }
       _validateReferencedImages(
         spaces,
@@ -558,7 +553,18 @@ class BackupService {
     }).toList();
   }
 
-  void _validateBackupStructure(Map<String, dynamic> data, Archive archive) {
+  Future<_DecodedBackupArchive> _decodeArchiveOffThread(Uint8List bytes) =>
+      Isolate.run(
+        () => _decodeAndValidateBackupArchive(
+          bytes,
+          maxEntries: _maxArchiveEntries,
+          maxDataJsonBytes: _maxDataJsonBytes,
+          maxImageBytes: _maxImageBytes,
+          maxUncompressedBytes: _maxUncompressedBytes,
+        ),
+      );
+
+  void _validateBackupStructure(Map<String, dynamic> data, int dataJsonCount) {
     const requiredLists = [
       kSpacesBox,
       kLocationsBox,
@@ -582,30 +588,8 @@ class BackupService {
         !data.containsKey(kDailySuitePlansBox)) {
       throw const FormatException('Backup is missing daily plans');
     }
-    if (archive.files.where((file) => file.name == 'data.json').length != 1) {
+    if (dataJsonCount != 1) {
       throw const FormatException('Backup must contain exactly one data.json');
-    }
-  }
-
-  void _validateArchiveLimits(Archive archive) {
-    if (archive.files.length > _maxArchiveEntries) {
-      throw const FormatException('Backup contains too many files');
-    }
-    var totalSize = 0;
-    for (final file in archive.files) {
-      if (!file.isFile || file.size < 0) {
-        throw const FormatException('Backup contains an invalid entry');
-      }
-      totalSize += file.size;
-      if (file.name == 'data.json' && file.size > _maxDataJsonBytes) {
-        throw const FormatException('Backup data is too large');
-      }
-      if (file.name.startsWith('images/') && file.size > _maxImageBytes) {
-        throw const FormatException('Backup image is too large');
-      }
-      if (totalSize > _maxUncompressedBytes) {
-        throw const FormatException('Backup expands to too much data');
-      }
     }
   }
 
@@ -927,7 +911,10 @@ class BackupService {
     }
   }
 
-  void _validatePreviewData(Map<String, dynamic> data, Archive archive) {
+  void _validatePreviewData(
+    Map<String, dynamic> data,
+    List<({String name, Uint8List bytes})> imageEntries,
+  ) {
     if (data['version'] != '1.0.0') {
       throw const FormatException('Unsupported backup version');
     }
@@ -961,14 +948,12 @@ class BackupService {
       settings,
     );
     final archiveImages = <String, List<int>>{};
-    for (final entry in archive.files.where(
-      (file) => file.name.startsWith('images/') && file.size > 0,
-    )) {
+    for (final entry in imageEntries) {
       final name = p.basename(entry.name);
       if (archiveImages.containsKey(name)) {
         throw const FormatException('Backup contains duplicate image names');
       }
-      archiveImages[name] = entry.content as List<int>;
+      archiveImages[name] = entry.bytes;
     }
     _validateReferencedImages(
       spaces,
@@ -1013,4 +998,67 @@ class BackupService {
       useSingleton: true,
     );
   }
+}
+
+typedef _DecodedBackupArchive = ({
+  int dataJsonCount,
+  Uint8List? dataJsonBytes,
+  List<({String name, Uint8List bytes})> imageEntries,
+});
+
+Uint8List? _encodeBackupArchive(
+  List<({String name, Uint8List bytes})> entries,
+) {
+  final archive = Archive();
+  for (final entry in entries) {
+    archive.addFile(ArchiveFile(entry.name, entry.bytes.length, entry.bytes));
+  }
+  final encoded = ZipEncoder().encode(archive);
+  return encoded == null ? null : Uint8List.fromList(encoded);
+}
+
+_DecodedBackupArchive _decodeAndValidateBackupArchive(
+  Uint8List bytes, {
+  required int maxEntries,
+  required int maxDataJsonBytes,
+  required int maxImageBytes,
+  required int maxUncompressedBytes,
+}) {
+  final archive = ZipDecoder().decodeBytes(bytes);
+  if (archive.files.length > maxEntries) {
+    throw const FormatException('Backup contains too many files');
+  }
+  var totalSize = 0;
+  var dataJsonCount = 0;
+  Uint8List? dataJsonBytes;
+  final imageEntries = <({String name, Uint8List bytes})>[];
+  for (final file in archive.files) {
+    if (!file.isFile || file.size < 0) {
+      throw const FormatException('Backup contains an invalid entry');
+    }
+    totalSize += file.size;
+    if (file.name == 'data.json' && file.size > maxDataJsonBytes) {
+      throw const FormatException('Backup data is too large');
+    }
+    if (file.name.startsWith('images/') && file.size > maxImageBytes) {
+      throw const FormatException('Backup image is too large');
+    }
+    if (totalSize > maxUncompressedBytes) {
+      throw const FormatException('Backup expands to too much data');
+    }
+    if (file.name == 'data.json') {
+      dataJsonCount++;
+      dataJsonBytes ??= Uint8List.fromList(file.content as List<int>);
+    } else if (file.name.startsWith('images/') && file.size > 0) {
+      imageEntries.add((
+        name: file.name,
+        bytes: Uint8List.fromList(file.content as List<int>),
+      ));
+    }
+  }
+  return (
+    dataJsonCount: dataJsonCount,
+    dataJsonBytes: dataJsonBytes,
+    imageEntries: imageEntries,
+  );
 }

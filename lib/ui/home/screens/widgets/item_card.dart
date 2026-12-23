@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../../data/models/item_image.dart';
 import '../../../../../../data/repositories/item_image_repository.dart';
 import '../../../common/widgets/item_thumbnail.dart';
 
@@ -10,6 +11,7 @@ class ItemCard extends StatelessWidget {
   final DateTime? expiryDate;
   final String? locationPath;
   final String? categoryLabel;
+  final List<ItemImage>? images;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final ValueChanged<bool?>? onSelectionChanged;
@@ -25,6 +27,7 @@ class ItemCard extends StatelessWidget {
     this.expiryDate,
     this.locationPath,
     this.categoryLabel,
+    this.images,
     required this.onTap,
     this.onLongPress,
     this.onSelectionChanged,
@@ -35,9 +38,8 @@ class ItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final repo = ItemImageRepository();
-    final images = repo.getByItemId(itemId);
-    final hasPhoto = images.isNotEmpty;
+    final resolvedImages = images ?? ItemImageRepository().getByItemId(itemId);
+    final hasPhoto = resolvedImages.isNotEmpty;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -56,14 +58,14 @@ class ItemCard extends StatelessWidget {
               Stack(
                 children: [
                   ItemThumbnail(
-                    imagePath: hasPhoto ? images.first.filePath : null,
+                    imagePath: hasPhoto ? resolvedImages.first.filePath : null,
                     size: 64,
                   ),
-                  if (images.length > 1)
+                  if (resolvedImages.length > 1)
                     Positioned(
                       top: 4,
                       right: 4,
-                      child: _PhotoCount(count: images.length),
+                      child: _PhotoCount(count: resolvedImages.length),
                     ),
                 ],
               ),

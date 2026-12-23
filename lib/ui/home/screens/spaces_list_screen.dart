@@ -36,10 +36,17 @@ class SpacesListScreen extends StatelessWidget {
 
         return Scaffold(
           body: BlocListener<SpaceBloc, SpaceState>(
-            listenWhen: (_, state) => state is SpacesLoaded,
+            listenWhen: (_, state) =>
+                state is SpacesLoaded || state is SpaceError,
             listener: (context, state) {
-              context.read<LocationBloc>().add(LoadLocations());
-              context.read<ItemBloc>().add(LoadItems());
+              if (state is SpacesLoaded) {
+                context.read<LocationBloc>().add(LoadLocations());
+                context.read<ItemBloc>().add(LoadItems());
+              } else if (state is SpaceError) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(state.message)));
+              }
             },
             child: BlocBuilder<SpaceBloc, SpaceState>(
               builder: (context, state) {

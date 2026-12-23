@@ -114,6 +114,48 @@ void main() {
       await bloc.close();
     },
   );
+
+  test(
+    'deleting a space removes its photo and its locations photos from disk',
+    () async {
+      final spacePhoto = File('${tempDirectory.path}/space_photo.jpg');
+      final locationPhoto = File('${tempDirectory.path}/location_photo.jpg');
+      await spacePhoto.writeAsBytes([1, 2, 3]);
+      await locationPhoto.writeAsBytes([4, 5, 6]);
+      await _save('default');
+      await _saveLocation('destination', 'default');
+      await Hive.box<Space>(kSpacesBox).put(
+        'source',
+        Space(
+          id: 'source',
+          name: 'Source',
+          icon: 1,
+          color: 2,
+          photoPath: spacePhoto.path,
+        ),
+      );
+      await Hive.box<Location>(kLocationsBox).put(
+        'source-location',
+        Location(
+          id: 'source-location',
+          spaceId: 'source',
+          name: 'Cabinet',
+          photoPath: locationPhoto.path,
+        ),
+      );
+      await Hive.box<AppSettings>(
+        kSettingsBox,
+      ).put('singleton', AppSettings(defaultSpaceId: 'default'));
+      final bloc = _bloc();
+
+      bloc.add(DeleteSpace('source'));
+      await bloc.stream.firstWhere((state) => state is SpacesLoaded);
+
+      expect(await spacePhoto.exists(), isFalse);
+      expect(await locationPhoto.exists(), isFalse);
+      await bloc.close();
+    },
+  );
 }
 
 SpaceBloc _bloc() => SpaceBloc(

@@ -126,10 +126,21 @@ class SuiteBloc extends Bloc<SuiteEvent, SuiteState> {
     MoveSuiteMembers event,
     Emitter<SuiteState> emit,
   ) async {
-    final suite = _repo.getById(event.suiteId);
-    if (suite == null) return;
+    try {
+      final suite = _repo.getById(event.suiteId);
+      if (suite == null) {
+        emit(SuiteError('Suite no longer exists'));
+        add(LoadSuites());
+        return;
+      }
 
-    await _itemRepo.moveItems(suite.memberItemIds, event.newLocationId);
+      await _itemRepo.moveItems(suite.memberItemIds, event.newLocationId);
+      emit(SuiteMembersMoved());
+      add(LoadSuites());
+    } catch (error) {
+      emit(SuiteError(error.toString()));
+      add(LoadSuites());
+    }
   }
 
   void _validateSuiteMembers(

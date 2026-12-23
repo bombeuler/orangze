@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'data/repositories/space_repository.dart';
 import 'data/repositories/location_repository.dart';
 import 'data/repositories/item_repository.dart';
+import 'data/repositories/item_image_repository.dart';
 import 'data/repositories/tag_repository.dart';
 import 'data/repositories/suite_repository.dart';
 import 'data/repositories/reminder_repository.dart';
@@ -26,6 +27,7 @@ import 'bloc/location/location_bloc.dart';
 import 'bloc/location/location_event.dart';
 import 'bloc/item/item_bloc.dart';
 import 'bloc/item/item_event.dart';
+import 'bloc/item/item_state.dart';
 import 'bloc/tag/tag_bloc.dart';
 import 'bloc/tag/tag_event.dart';
 import 'bloc/suite/suite_bloc.dart';
@@ -75,6 +77,7 @@ class OrangzeApp extends StatelessWidget {
     final spaceRepo = SpaceRepository();
     final locationRepo = LocationRepository();
     final itemRepo = ItemRepository();
+    final itemImageRepo = ItemImageRepository();
     final tagRepo = TagRepository();
     final suiteRepo = SuiteRepository();
     final dailySuitePlanRepo = DailySuitePlanRepository();
@@ -93,6 +96,8 @@ class OrangzeApp extends StatelessWidget {
         RepositoryProvider.value(value: searchService),
         RepositoryProvider.value(value: imageService),
         RepositoryProvider.value(value: identityService),
+        RepositoryProvider.value(value: itemImageRepo),
+        RepositoryProvider.value(value: dailySuitePlanRepo),
         RepositoryProvider.value(value: tagRepo),
         RepositoryProvider.value(value: categoryRepo),
       ],
@@ -102,14 +107,21 @@ class OrangzeApp extends StatelessWidget {
             create: (_) => SettingsBloc(settingsRepo)..add(LoadSettings()),
           ),
           BlocProvider(
-            create: (_) =>
-                SpaceBloc(spaceRepo, locationRepo, itemRepo, settingsRepo)
-                  ..add(LoadSpaces()),
+            create: (_) => SpaceBloc(
+              spaceRepo,
+              locationRepo,
+              itemRepo,
+              settingsRepo,
+              imageService,
+            )..add(LoadSpaces()),
           ),
           BlocProvider(
-            create: (_) =>
-                LocationBloc(locationRepo, itemRepo, settingsRepo)
-                  ..add(LoadLocations()),
+            create: (_) => LocationBloc(
+              locationRepo,
+              itemRepo,
+              settingsRepo,
+              imageService,
+            )..add(LoadLocations()),
           ),
           BlocProvider(
             create: (_) => ItemBloc(
@@ -119,6 +131,7 @@ class OrangzeApp extends StatelessWidget {
               dailySuitePlanRepo,
               reminderRepo,
               categoryRepo,
+              imageService,
             )..add(LoadItems()),
           ),
           BlocProvider(
@@ -181,6 +194,15 @@ class OrangzeApp extends StatelessWidget {
                   listenWhen: (_, current) => current is TagChanged,
                   listener: (context, _) {
                     context.read<ItemBloc>().add(LoadItems());
+                  },
+                ),
+                BlocListener<ItemBloc, ItemState>(
+                  listenWhen: (_, current) =>
+                      current is ItemSaved ||
+                      (current is ItemOperationCompleted &&
+                          current.operation == ItemOperation.deleted),
+                  listener: (context, _) {
+                    context.read<SuiteBloc>().add(LoadSuites());
                   },
                 ),
               ],

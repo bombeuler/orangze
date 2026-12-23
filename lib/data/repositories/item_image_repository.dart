@@ -11,6 +11,30 @@ class ItemImageRepository {
       (_box.values.where((img) => img.itemId == itemId).toList()
         ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)));
 
+  Map<String, List<ItemImage>> groupByItemId() {
+    final grouped = <String, List<ItemImage>>{};
+    for (final image in _box.values) {
+      grouped.putIfAbsent(image.itemId, () => <ItemImage>[]).add(image);
+    }
+    for (final images in grouped.values) {
+      if (images.length > 1) {
+        images.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+      }
+    }
+    return grouped;
+  }
+
+  Map<String, ItemImage> primaryByItemId() {
+    final primary = <String, ItemImage>{};
+    for (final image in _box.values) {
+      final current = primary[image.itemId];
+      if (current == null || image.sortOrder < current.sortOrder) {
+        primary[image.itemId] = image;
+      }
+    }
+    return primary;
+  }
+
   ItemImage? getById(String id) => _box.get(id);
 
   Future<void> save(ItemImage image) => _box.put(image.id, image);

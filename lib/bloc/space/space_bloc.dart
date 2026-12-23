@@ -6,6 +6,7 @@ import '../../data/repositories/space_repository.dart';
 import '../../data/repositories/location_repository.dart';
 import '../../data/repositories/item_repository.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../data/services/image_service.dart';
 import 'space_event.dart';
 import 'space_state.dart';
 
@@ -14,13 +15,16 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
   final LocationRepository _locationRepo;
   final ItemRepository _itemRepo;
   final SettingsRepository _settingsRepo;
+  final ImageService _imageService;
 
   SpaceBloc(
     this._spaceRepo,
     this._locationRepo,
     this._itemRepo,
-    this._settingsRepo,
-  ) : super(SpaceInitial()) {
+    this._settingsRepo, [
+    ImageService? imageService,
+  ]) : _imageService = imageService ?? ImageService(),
+       super(SpaceInitial()) {
     on<LoadSpaces>(_onLoadSpaces);
     on<AddSpace>(_onAddSpace);
     on<UpdateSpace>(_onUpdateSpace);
@@ -107,7 +111,12 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
     }
 
     final targetLoc = defaultLocations.first;
+    final space = _spaceRepo.getById(event.id);
     final locations = _locationRepo.getBySpaceId(event.id);
+    final photoPaths = <String?>[
+      space?.photoPath,
+      ...locations.map((loc) => loc.photoPath),
+    ];
     final allItemIds = <String>[];
     for (final loc in locations) {
       for (final item in _itemRepo.getByLocationId(loc.id)) {
@@ -119,8 +128,10 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
       await _itemRepo.moveItems(allItemIds, targetLoc.id);
     }
     await _locationRepo.deleteBySpaceId(event.id);
-
     await _spaceRepo.delete(event.id);
+    for (final path in photoPaths) {
+      await _imageService.deleteImagePath(path);
+    }
     add(LoadSpaces());
   }
 }

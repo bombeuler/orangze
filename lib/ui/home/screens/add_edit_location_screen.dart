@@ -31,6 +31,7 @@ class AddEditLocationScreen extends StatefulWidget {
 class _AddEditLocationScreenState extends State<AddEditLocationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  late final ImageService _imageService;
   int? _selectedIcon;
   int? _selectedColor;
   String? _photoPath;
@@ -44,6 +45,7 @@ class _AddEditLocationScreenState extends State<AddEditLocationScreen> {
   @override
   void initState() {
     super.initState();
+    _imageService = context.read<ImageService>();
     if (!_isEditing) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = context.read<LocationBloc>().state;
@@ -65,7 +67,7 @@ class _AddEditLocationScreenState extends State<AddEditLocationScreen> {
   @override
   void dispose() {
     if (!_saved && _newPhotoPath != null) {
-      ImageService().deleteImagePath(_newPhotoPath);
+      _imageService.deleteImagePath(_newPhotoPath);
     }
     _nameController.dispose();
     super.dispose();
@@ -79,7 +81,7 @@ class _AddEditLocationScreenState extends State<AddEditLocationScreen> {
         if (state is LocationSaved) {
           _saved = true;
           if (_originalPhotoPath != _photoPath) {
-            ImageService().deleteImagePath(_originalPhotoPath);
+            _imageService.deleteImagePath(_originalPhotoPath);
           }
           context.pop();
         } else if (state is LocationError && _isSaving) {
@@ -193,7 +195,7 @@ class _AddEditLocationScreenState extends State<AddEditLocationScreen> {
       final path = _photoPath;
       setState(() => _photoPath = null);
       if (path == _newPhotoPath) {
-        await ImageService().deleteImagePath(path);
+        await _imageService.deleteImagePath(path);
         _newPhotoPath = null;
       }
       return;
@@ -209,10 +211,10 @@ class _AddEditLocationScreenState extends State<AddEditLocationScreen> {
 
   Future<void> _selectPhoto(ImageSource source) async {
     try {
-      final path = await context.read<ImageService>().pickImage(source);
+      final path = await _imageService.pickImage(source);
       if (path == null || !mounted) return;
       if (_newPhotoPath != null && _newPhotoPath != path) {
-        await ImageService().deleteImagePath(_newPhotoPath);
+        await _imageService.deleteImagePath(_newPhotoPath);
       }
       setState(() {
         _photoPath = path;

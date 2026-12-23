@@ -57,6 +57,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   final TextEditingController _quantityController = TextEditingController(
     text: '1',
   );
+  late final ImageService _imageService;
+  late final ItemImageRepository _imageRepo;
 
   bool _isFrequent = false;
   DateTime? _expiryDate;
@@ -75,6 +77,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   @override
   void initState() {
     super.initState();
+    _imageService = context.read<ImageService>();
+    _imageRepo = context.read<ItemImageRepository>();
     _nameController = TextEditingController();
     _noteController = TextEditingController();
     _selectedLocationId = widget.locationId;
@@ -102,8 +106,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
           }
         }
         // Load existing photos
-        final imageRepo = ItemImageRepository();
-        final existingImages = imageRepo.getByItemId(widget.itemId!);
+        final existingImages = _imageRepo.getByItemId(widget.itemId!);
         if (existingImages.isNotEmpty) {
           setState(() {
             _imagePaths = existingImages.map((img) => img.filePath).toList();
@@ -137,7 +140,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     if (!_saved) {
       unawaited(
         ItemImageEditService(
-          ItemImageRepository(),
+          _imageRepo,
         ).discardNewPaths(_originalImagePaths, _imagePaths),
       );
     }
@@ -187,7 +190,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   onDelete: (idx) {
                     final path = _imagePaths.removeAt(idx);
                     if (!_originalImagePaths.contains(path)) {
-                      unawaited(ImageService().deleteImagePath(path));
+                      unawaited(_imageService.deleteImagePath(path));
                     }
                     setState(() {});
                   },
@@ -540,7 +543,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
 
   Future<void> _commitImagesAndClose() async {
     try {
-      await ItemImageEditService(ItemImageRepository()).commit(
+      await ItemImageEditService(_imageRepo).commit(
         itemId: _itemId,
         originalPaths: _originalImagePaths,
         draftPaths: _imagePaths,

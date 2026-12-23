@@ -415,7 +415,7 @@ class _ItemPhotoGallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repo = ItemImageRepository();
+    final repo = context.read<ItemImageRepository>();
     final images = repo.getByItemId(itemId);
 
     if (images.isEmpty) {

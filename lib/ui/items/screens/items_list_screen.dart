@@ -18,7 +18,6 @@ import '../../../bloc/tag/tag_bloc.dart';
 import '../../../bloc/tag/tag_state.dart';
 import '../../../data/models/category.dart';
 import '../../../data/models/item.dart';
-import '../../../data/models/item_image.dart';
 import '../../../data/models/location.dart';
 import '../../../data/models/space.dart';
 import '../../../data/models/tag.dart';
@@ -111,7 +110,7 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                       if (state is! ItemsLoaded) return const SizedBox.shrink();
                       if (_searchQuery.trim().isNotEmpty) {
                         return _GlobalSearchResults(
-                          results: SearchService().search(
+                          results: context.read<SearchService>().search(
                             _searchQuery,
                             identity: activeIdentity,
                             tagId: _tagFilterId,
@@ -218,7 +217,6 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                 onPressed: () {
                   _searchController.clear();
                   setState(() => _searchQuery = '');
-                  context.read<ItemBloc>().add(LoadItems());
                 },
               ),
             IconButton(
@@ -248,7 +246,6 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
       ),
       onChanged: (value) {
         setState(() => _searchQuery = value);
-        context.read<ItemBloc>().add(SearchItems(value));
       },
     ),
   );
@@ -294,7 +291,7 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     List<Category> categories,
     bool gridView,
   ) {
-    final images = _primaryImages();
+    final imagesByItem = context.read<ItemImageRepository>().groupByItemId();
     return Column(
       children: [
         Padding(
@@ -333,7 +330,8 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                   itemCount: items.length,
                   itemBuilder: (_, index) => _ItemGridTile(
                     item: items[index],
-                    imagePath: images[items[index].id]?.filePath,
+                    imagePath:
+                        imagesByItem[items[index].id]?.firstOrNull?.filePath,
                     locationPath: _locationPath(
                       items[index].locationId,
                       locations,
@@ -364,6 +362,7 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                         item.categoryId,
                         categories,
                       ),
+                      images: imagesByItem[item.id] ?? const [],
                       selected: _selectedIds.contains(item.id),
                       selectionMode: _selectionMode,
                       onSelectionChanged: (_) => _selectItem(item.id),
@@ -447,16 +446,6 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
         _selectedIds.clear();
       });
     }
-  }
-
-  Map<String, ItemImage> _primaryImages() {
-    final images = <String, ItemImage>{};
-    for (final image in ItemImageRepository().getAll()) {
-      final current = images[image.itemId];
-      if (current == null || image.sortOrder < current.sortOrder)
-        images[image.itemId] = image;
-    }
-    return images;
   }
 
   void _tapItem(String id) {

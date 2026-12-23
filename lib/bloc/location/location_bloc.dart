@@ -12,9 +12,15 @@ class LocationBloc extends Bloc<LocationEvent, LocationState> {
   final LocationRepository _repo;
   final ItemRepository _itemRepo;
   final SettingsRepository _settingsRepo;
+  final ImageService _imageService;
 
-  LocationBloc(this._repo, this._itemRepo, this._settingsRepo)
-    : super(LocationInitial()) {
+  LocationBloc(
+    this._repo,
+    this._itemRepo,
+    this._settingsRepo, [
+    ImageService? imageService,
+  ]) : _imageService = imageService ?? ImageService(),
+       super(LocationInitial()) {
     on<LoadLocations>(_onLoadLocations);
     on<AddLocation>(_onAddLocation);
     on<UpdateLocation>(_onUpdateLocation);
@@ -116,8 +122,8 @@ class LocationBloc extends Bloc<LocationEvent, LocationState> {
       await _itemRepo.moveItems(allItemIds, targetLoc.id);
     }
 
-    await ImageService().deleteImagePath(location.photoPath);
     await _repo.delete(event.id);
+    await _imageService.deleteImagePath(location.photoPath);
 
     add(LoadLocations());
   }

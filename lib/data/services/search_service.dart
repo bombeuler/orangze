@@ -40,7 +40,11 @@ class SearchService {
     final results = <SearchResult>[];
 
     final spaces = Hive.box<Space>(kSpacesBox).values.toList();
+    final spacesById = {for (final space in spaces) space.id: space};
     final locations = Hive.box<Location>(kLocationsBox).values.toList();
+    final locationsById = {
+      for (final location in locations) location.id: location,
+    };
     final tagsById = {
       for (final tag in Hive.box<Tag>(kTagsBox).values) tag.id: tag,
     };
@@ -77,8 +81,8 @@ class SearchService {
             subtitle: item.note,
             locationPath: _buildLocationPath(
               item.locationId,
-              locations,
-              spaces,
+              locationsById,
+              spacesById,
             ),
             type: SearchResultType.item,
             locationId: item.locationId,
@@ -95,7 +99,11 @@ class SearchService {
           SearchResult(
             id: location.id,
             title: location.name,
-            locationPath: _buildLocationPath(location.id, locations, spaces),
+            locationPath: _buildLocationPath(
+              location.id,
+              locationsById,
+              spacesById,
+            ),
             type: SearchResultType.location,
             spaceId: location.spaceId,
             locationId: location.id,
@@ -140,14 +148,11 @@ class SearchService {
 
   String _buildLocationPath(
     String locationId,
-    List<Location> locations,
-    List<Space> spaces,
+    Map<String, Location> locationsById,
+    Map<String, Space> spacesById,
   ) {
-    final location = locations
-        .where((value) => value.id == locationId)
-        .firstOrNull;
+    final location = locationsById[locationId];
     if (location == null) return '';
-    final spacesById = {for (final space in spaces) space.id: space};
     final space = spacesById[location.spaceId];
     return space == null ? location.name : '${space.name} > ${location.name}';
   }

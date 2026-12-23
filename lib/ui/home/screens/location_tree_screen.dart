@@ -38,8 +38,17 @@ class _LocationTreeScreenState extends State<LocationTreeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return BlocListener<LocationBloc, LocationState>(
-      listenWhen: (_, state) => state is LocationsLoaded,
-      listener: (context, _) => context.read<ItemBloc>().add(LoadItems()),
+      listenWhen: (_, state) =>
+          state is LocationsLoaded || state is LocationError,
+      listener: (context, state) {
+        if (state is LocationsLoaded) {
+          context.read<ItemBloc>().add(LoadItems());
+        } else if (state is LocationError) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(state.message)));
+        }
+      },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.locations)),
         body: BlocBuilder<LocationBloc, LocationState>(

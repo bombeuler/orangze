@@ -302,4 +302,58 @@ void main() {
     expect(stored.updatedAt, DateTime(2026, 7, 15));
     await bloc.close();
   });
+
+  test(
+    'updating an item identity removes it from previous identity suites',
+    () async {
+      final item = Item(
+        id: 'item',
+        locationId: 'drawer',
+        name: 'Passport',
+        identity: 'Me',
+      );
+      await Hive.box<Item>(kItemsBox).put(item.id, item);
+      await Hive.box<Suite>(kSuitesBox).put(
+        'suite',
+        Suite(
+          id: 'suite',
+          name: 'Travel',
+          identity: 'Me',
+          memberItemIds: ['item'],
+          coverItemId: 'item',
+        ),
+      );
+      await DailySuitePlanRepository().setItemsForDate(
+        'Me',
+        DateTime(2026, 7, 15),
+        ['item'],
+      );
+      final bloc = ItemBloc(
+        ItemRepository(),
+        LocationRepository(),
+        SuiteRepository(),
+        DailySuitePlanRepository(),
+        ReminderRepository(),
+      );
+
+      item.identity = 'Partner';
+      bloc.add(UpdateItem(item, previousIdentity: 'Me'));
+      await bloc.stream.firstWhere((state) => state is ItemsLoaded);
+
+      final suite = Hive.box<Suite>(kSuitesBox).get('suite')!;
+      expect(suite.memberItemIds, isEmpty);
+      expect(suite.coverItemId, isNull);
+      expect(
+        DailySuitePlanRepository().getByDate('Me', DateTime(2026, 7, 15)),
+        isNull,
+      );
+      expect(
+        DailySuitePlanRepository()
+            .getByDate('Partner', DateTime(2026, 7, 15))
+            ?.itemIds,
+        ['item'],
+      );
+      await bloc.close();
+    },
+  );
 }
