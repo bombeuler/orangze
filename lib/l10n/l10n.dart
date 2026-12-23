@@ -291,6 +291,9 @@ class AppLocalizations {
       'expiredAndExpiring': '{expired} expired · {expiring} soon',
       'expiredCount': '{count} expired',
       'expiringCount': '{count} expiring soon',
+      'viewByCategory': 'By category',
+      'viewByLocation': 'By location',
+      'locationsCount': '{count} locations',
     },
     'zh': {
       'appTitle': 'Orangze',
@@ -559,6 +562,9 @@ class AppLocalizations {
       'expiredAndExpiring': '{expired} 已过期 · {expiring} 临期',
       'expiredCount': '{count} 件已过期',
       'expiringCount': '{count} 件临期',
+      'viewByCategory': '按分类',
+      'viewByLocation': '按位置',
+      'locationsCount': '{count} 个位置',
     },
   };
 
@@ -880,6 +886,12 @@ class AppLocalizations {
 
   String expiringCount(int count) =>
       _get('expiringCount').replaceAll('{count}', '$count');
+
+  String get viewByCategory => _get('viewByCategory');
+  String get viewByLocation => _get('viewByLocation');
+
+  String locationsCount(int count) =>
+      _get('locationsCount').replaceAll('{count}', '$count');
 }
 
 class _AppLocalizationsDelegate

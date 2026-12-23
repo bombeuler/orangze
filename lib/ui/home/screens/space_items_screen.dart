@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,7 @@ import '../../../bloc/item/item_bloc.dart';
 import '../../../bloc/item/item_event.dart';
 import '../../../bloc/item/item_state.dart';
 import '../../../bloc/location/location_bloc.dart';
+import '../../../bloc/location/location_event.dart';
 import '../../../bloc/location/location_state.dart';
 import '../../../bloc/settings/settings_bloc.dart';
 import '../../../bloc/settings/settings_event.dart';
@@ -21,9 +24,13 @@ import '../../../data/models/space.dart';
 import '../../../data/repositories/item_image_repository.dart';
 import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
+import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/empty_state.dart';
+import '../../common/widgets/icon_picker.dart';
 import '../../common/widgets/item_thumbnail.dart';
 import 'widgets/item_card.dart';
+
+enum _SpaceBrowseMode { category, location }
 
 class SpaceItemsScreen extends StatefulWidget {
   const SpaceItemsScreen({super.key, required this.spaceId});
@@ -37,35 +44,57 @@ class SpaceItemsScreen extends StatefulWidget {
 class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
   final _selectedIds = <String>{};
   bool _selectionMode = false;
+  _SpaceBrowseMode _browseMode = _SpaceBrowseMode.category;
+  String? _focusedLocationId;
   String? _rootCategoryId;
   String? _childCategoryId;
   String? _locationId;
   bool _uncategorized = false;
   _SpaceItemSort _sort = _SpaceItemSort.updated;
 
+  bool get _isLocationGridView =>
+      _browseMode == _SpaceBrowseMode.location && _focusedLocationId == null;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return BlocListener<ItemBloc, ItemState>(
-      listenWhen: (_, state) =>
-          state is ItemOperationCompleted || state is ItemError,
-      listener: (context, state) {
-        if (state is ItemOperationCompleted) {
-          setState(_clearSelection);
-          final message = switch (state.operation) {
-            ItemOperation.deleted => l10n.deletedItems(state.count),
-            ItemOperation.moved => l10n.movedItems(state.count),
-            ItemOperation.categorized => l10n.categorizedItems(state.count),
-          };
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(message)));
-        } else if (state is ItemError) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
-        }
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<ItemBloc, ItemState>(
+          listenWhen: (_, state) =>
+              state is ItemOperationCompleted || state is ItemError,
+          listener: (context, state) {
+            if (state is ItemOperationCompleted) {
+              setState(_clearSelection);
+              final message = switch (state.operation) {
+                ItemOperation.deleted => l10n.deletedItems(state.count),
+                ItemOperation.moved => l10n.movedItems(state.count),
+                ItemOperation.categorized => l10n.categorizedItems(state.count),
+              };
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(message)));
+            } else if (state is ItemError) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(state.message)));
+            }
+          },
+        ),
+        BlocListener<LocationBloc, LocationState>(
+          listenWhen: (_, state) =>
+              state is LocationsLoaded || state is LocationError,
+          listener: (context, state) {
+            if (state is LocationsLoaded) {
+              context.read<ItemBloc>().add(LoadItems());
+            } else if (state is LocationError) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(state.message)));
+            }
+          },
+        ),
+      ],
       child: BlocBuilder<SettingsBloc, SettingsState>(
         builder: (context, settingsState) {
           final activeIdentity = settingsState is SettingsLoaded
@@ -119,73 +148,81 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                         onPressed: () => setState(_clearSelection),
                       ),
                     ] else ...[
-                      BlocBuilder<CategoryBloc, CategoryState>(
-                        builder: (context, state) {
-                          final children =
-                              state is CategoriesLoaded &&
-                                  _rootCategoryId != null
-                              ? state.categories
-                                    .where(
-                                      (category) =>
-                                          category.parentId == _rootCategoryId,
-                                    )
-                                    .toList()
-                              : const <Category>[];
-                          if (children.isEmpty) return const SizedBox.shrink();
-                          return IconButton(
-                            tooltip: l10n.allInCategory,
-                            icon: Badge(
-                              isLabelVisible: _childCategoryId != null,
-                              child: const Icon(Icons.category_outlined),
-                            ),
-                            onPressed: () => _showChildCategoryFilter(children),
-                          );
-                        },
-                      ),
-                      IconButton(
-                        tooltip: l10n.locationFilter,
-                        icon: Badge(
-                          isLabelVisible: _locationId != null,
-                          child: const Icon(Icons.place_outlined),
-                        ),
-                        onPressed: () => _showLocationFilter(space),
-                      ),
-                      IconButton(
-                        tooltip: gridView ? l10n.listView : l10n.gridView,
-                        icon: Icon(
-                          gridView
-                              ? Icons.view_list_rounded
-                              : Icons.grid_view_rounded,
-                        ),
-                        onPressed: () => context.read<SettingsBloc>().add(
-                          UpdateItemGridView(!gridView),
-                        ),
-                      ),
-                      PopupMenuButton<_SpaceItemSort>(
-                        key: const ValueKey('space_item_sort_button'),
-                        tooltip: l10n.sortBy,
-                        icon: const Icon(Icons.sort),
-                        initialValue: _sort,
-                        onSelected: (sort) => setState(() => _sort = sort),
-                        itemBuilder: (context) => _SpaceItemSort.values
-                            .map(
-                              (sort) => PopupMenuItem(
-                                value: sort,
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 28,
-                                      child: sort == _sort
-                                          ? const Icon(Icons.check, size: 18)
-                                          : null,
-                                    ),
-                                    Text(_sortLabel(l10n, sort)),
-                                  ],
-                                ),
+                      if (_browseMode == _SpaceBrowseMode.category) ...[
+                        BlocBuilder<CategoryBloc, CategoryState>(
+                          builder: (context, state) {
+                            final children =
+                                state is CategoriesLoaded &&
+                                    _rootCategoryId != null
+                                ? state.categories
+                                      .where(
+                                        (category) =>
+                                            category.parentId ==
+                                            _rootCategoryId,
+                                      )
+                                      .toList()
+                                : const <Category>[];
+                            if (children.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return IconButton(
+                              tooltip: l10n.allInCategory,
+                              icon: Badge(
+                                isLabelVisible: _childCategoryId != null,
+                                child: const Icon(Icons.category_outlined),
                               ),
-                            )
-                            .toList(),
-                      ),
+                              onPressed: () =>
+                                  _showChildCategoryFilter(children),
+                            );
+                          },
+                        ),
+                        IconButton(
+                          tooltip: l10n.locationFilter,
+                          icon: Badge(
+                            isLabelVisible: _locationId != null,
+                            child: const Icon(Icons.place_outlined),
+                          ),
+                          onPressed: () => _showLocationFilter(space),
+                        ),
+                      ],
+                      if (!_isLocationGridView) ...[
+                        IconButton(
+                          tooltip: gridView ? l10n.listView : l10n.gridView,
+                          icon: Icon(
+                            gridView
+                                ? Icons.view_list_rounded
+                                : Icons.grid_view_rounded,
+                          ),
+                          onPressed: () => context.read<SettingsBloc>().add(
+                            UpdateItemGridView(!gridView),
+                          ),
+                        ),
+                        PopupMenuButton<_SpaceItemSort>(
+                          key: const ValueKey('space_item_sort_button'),
+                          tooltip: l10n.sortBy,
+                          icon: const Icon(Icons.sort),
+                          initialValue: _sort,
+                          onSelected: (sort) => setState(() => _sort = sort),
+                          itemBuilder: (context) => _SpaceItemSort.values
+                              .map(
+                                (sort) => PopupMenuItem(
+                                  value: sort,
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 28,
+                                        child: sort == _sort
+                                            ? const Icon(Icons.check, size: 18)
+                                            : null,
+                                      ),
+                                      Text(_sortLabel(l10n, sort)),
+                                    ],
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
                       PopupMenuButton<String>(
                         key: const ValueKey('space_overflow_menu'),
                         onSelected: (value) {
@@ -214,7 +251,16 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                 body: _buildBody(space, activeIdentity, gridView),
                 floatingActionButton: _selectionMode
                     ? null
+                    : _isLocationGridView
+                    ? FloatingActionButton.extended(
+                        key: const ValueKey('space_add_location_fab'),
+                        onPressed: () =>
+                            context.push('/spaces/${space.id}/locations/add'),
+                        icon: const Icon(Icons.add_location_alt_outlined),
+                        label: Text(l10n.addLocation),
+                      )
                     : FloatingActionButton.extended(
+                        key: const ValueKey('space_add_item_fab'),
                         onPressed: () => _addItem(space),
                         icon: const Icon(Icons.add),
                         label: Text(l10n.addItem),
@@ -245,6 +291,12 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
           if (mounted) setState(() => _locationId = null);
         });
       }
+      if (_focusedLocationId != null &&
+          !locations.any((location) => location.id == _focusedLocationId)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _focusedLocationId = null);
+        });
+      }
       return BlocBuilder<CategoryBloc, CategoryState>(
         builder: (context, categoryState) {
           final categories = categoryState is CategoriesLoaded
@@ -252,8 +304,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
               : <Category>[];
           return BlocBuilder<ItemBloc, ItemState>(
             builder: (context, itemState) {
-              if (itemState is ItemLoading)
+              if (itemState is ItemLoading) {
                 return const Center(child: CircularProgressIndicator());
+              }
               if (itemState is ItemError) {
                 return EmptyState(
                   icon: Icons.error_outline,
@@ -269,19 +322,68 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
               var items = itemState.items
                   .where((item) => spaceLocationIds.contains(item.locationId))
                   .toList();
-              if (identity != null)
+              if (identity != null) {
                 items = items
                     .where((item) => item.identity == identity)
                     .toList();
+              }
+              if (_browseMode == _SpaceBrowseMode.location) {
+                if (_focusedLocationId == null) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildModeToggle(l10n),
+                      Expanded(
+                        child: _buildLocationsGrid(space, locations, items),
+                      ),
+                    ],
+                  );
+                }
+                final focusedLocation = locations
+                    .where((location) => location.id == _focusedLocationId)
+                    .firstOrNull;
+                final locationItems = items
+                    .where((item) => item.locationId == _focusedLocationId)
+                    .toList();
+                _selectedIds.removeWhere(
+                  (id) => !locationItems.any((item) => item.id == id),
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildModeToggle(l10n),
+                    if (focusedLocation != null)
+                      _buildFocusedLocationHeader(space, focusedLocation, l10n),
+                    Expanded(
+                      child: _buildItems(
+                        locationItems,
+                        locations,
+                        categories,
+                        gridView,
+                        showCategoryChips: false,
+                        emptyMessageOverride: l10n.noItemsAtLocation,
+                      ),
+                    ),
+                  ],
+                );
+              }
               final filteredItems = _filterItems(items, locations, categories);
               _selectedIds.removeWhere(
                 (id) => !filteredItems.any((item) => item.id == id),
               );
-              return _buildItems(
-                filteredItems,
-                locations,
-                categories,
-                gridView,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildModeToggle(l10n),
+                  Expanded(
+                    child: _buildItems(
+                      filteredItems,
+                      locations,
+                      categories,
+                      gridView,
+                    ),
+                  ),
+                ],
               );
             },
           );
@@ -356,12 +458,188 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
     }
   }
 
+  Widget _buildModeToggle(AppLocalizations l10n) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+    child: SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<_SpaceBrowseMode>(
+        key: const ValueKey('space_browse_mode_toggle'),
+        segments: [
+          ButtonSegment(
+            value: _SpaceBrowseMode.category,
+            icon: const Icon(Icons.category_outlined, size: 18),
+            label: Text(l10n.viewByCategory),
+          ),
+          ButtonSegment(
+            value: _SpaceBrowseMode.location,
+            icon: const Icon(Icons.place_outlined, size: 18),
+            label: Text(l10n.viewByLocation),
+          ),
+        ],
+        selected: {_browseMode},
+        onSelectionChanged: (selection) => setState(() {
+          _browseMode = selection.first;
+          _focusedLocationId = null;
+          _clearSelection();
+        }),
+      ),
+    ),
+  );
+
+  Widget _buildFocusedLocationHeader(
+    Space space,
+    Location location,
+    AppLocalizations l10n,
+  ) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+    child: Row(
+      children: [
+        ActionChip(
+          key: const ValueKey('space_back_to_locations_chip'),
+          avatar: const Icon(Icons.arrow_back, size: 16),
+          label: Text(l10n.allLocations),
+          onPressed: () => setState(() {
+            _focusedLocationId = null;
+            _clearSelection();
+          }),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            location.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        IconButton(
+          tooltip: l10n.editLocation,
+          icon: const Icon(Icons.edit_outlined, size: 20),
+          onPressed: () =>
+              context.push('/spaces/${space.id}/${location.id}/edit'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildLocationsGrid(
+    Space space,
+    List<Location> locations,
+    List<Item> spaceItems,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final sortedLocations = List<Location>.of(locations)
+      ..sort(
+        (left, right) => compareNames(
+          leftName: left.name,
+          leftId: left.id,
+          rightName: right.name,
+          rightId: right.id,
+        ),
+      );
+    final itemCounts = <String, int>{};
+    for (final item in spaceItems) {
+      itemCounts[item.locationId] = (itemCounts[item.locationId] ?? 0) + 1;
+    }
+
+    if (sortedLocations.isEmpty) {
+      return EmptyState(
+        icon: Icons.place_outlined,
+        message: l10n.noLocations,
+        actionLabel: l10n.addLocation,
+        onAction: () => context.push('/spaces/${space.id}/locations/add'),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+          child: Text(
+            l10n.locationsCount(sortedLocations.length),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 210,
+              childAspectRatio: .82,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            itemCount: sortedLocations.length,
+            itemBuilder: (_, index) {
+              final location = sortedLocations[index];
+              final count = itemCounts[location.id] ?? 0;
+              return _SpaceLocationCard(
+                key: ValueKey('space_location_card_${location.id}'),
+                location: location,
+                itemCountLabel: l10n.itemsCount(count),
+                onTap: () => setState(() {
+                  _focusedLocationId = location.id;
+                  _clearSelection();
+                }),
+                onMore: () => _showLocationMenu(space, location),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showLocationMenu(Space space, Location location) {
+    final l10n = AppLocalizations.of(context);
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l10n.editLocation),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                context.push('/spaces/${space.id}/${location.id}/edit');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: Text(
+                l10n.deleteLocation,
+                style: const TextStyle(color: Colors.red),
+              ),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final confirmed = await showConfirmDialog(
+                  context,
+                  title: l10n.deleteLocation,
+                  message: l10n.deleteLocationConfirm,
+                  confirmText: l10n.delete,
+                );
+                if (confirmed == true && mounted) {
+                  context.read<LocationBloc>().add(DeleteLocation(location.id));
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildItems(
     List<Item> items,
     List<Location> locations,
     List<Category> categories,
-    bool gridView,
-  ) {
+    bool gridView, {
+    bool showCategoryChips = true,
+    String? emptyMessageOverride,
+  }) {
     final l10n = AppLocalizations.of(context);
     _sortItems(items);
     final roots =
@@ -378,21 +656,22 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _CategoryFilters(
-          roots: roots,
-          rootId: _rootCategoryId,
-          uncategorized: _uncategorized,
-          allLabel: l10n.allCategories,
-          uncategorizedLabel: l10n.uncategorized,
-          onAll: () => setState(_selectAllCategories),
-          onUncategorized: () => setState(_selectUncategorized),
-          onRoot: (id) => setState(() {
-            _rootCategoryId = id;
-            _childCategoryId = null;
-            _uncategorized = false;
-            _clearSelection();
-          }),
-        ),
+        if (showCategoryChips)
+          _CategoryFilters(
+            roots: roots,
+            rootId: _rootCategoryId,
+            uncategorized: _uncategorized,
+            allLabel: l10n.allCategories,
+            uncategorizedLabel: l10n.uncategorized,
+            onAll: () => setState(_selectAllCategories),
+            onUncategorized: () => setState(_selectUncategorized),
+            onRoot: (id) => setState(() {
+              _rootCategoryId = id;
+              _childCategoryId = null;
+              _uncategorized = false;
+              _clearSelection();
+            }),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
           child: Row(
@@ -426,7 +705,7 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
           child: items.isEmpty
               ? EmptyState(
                   icon: Icons.inventory_2_outlined,
-                  message: _emptyMessage(l10n),
+                  message: emptyMessageOverride ?? _emptyMessage(l10n),
                 )
               : gridView
               ? GridView.builder(
@@ -641,6 +920,11 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
   }
 
   void _addItem(Space space) {
+    if (_browseMode == _SpaceBrowseMode.location &&
+        _focusedLocationId != null) {
+      context.push('/items/add', extra: _focusedLocationId);
+      return;
+    }
     final locations = context.read<LocationBloc>().state;
     if (locations is! LocationsLoaded) return;
     final spaceLocations = locations.locations
@@ -1073,5 +1357,111 @@ class _SpaceItemGridTile extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+class _SpaceLocationCard extends StatelessWidget {
+  const _SpaceLocationCard({
+    super.key,
+    required this.location,
+    required this.itemCountLabel,
+    required this.onTap,
+    required this.onMore,
+  });
+
+  final Location location;
+  final String itemCountLabel;
+  final VoidCallback onTap;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tint = location.color == null
+        ? colors.primary
+        : Color(location.color!);
+    final iconData = location.icon == null
+        ? Icons.place_outlined
+        : IconPicker.iconForCodePoint(location.icon!);
+    final photoFile = location.photoPath == null
+        ? null
+        : File(location.photoPath!);
+    final hasPhoto = photoFile != null && photoFile.existsSync();
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onMore,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  hasPhoto
+                      ? Image.file(
+                          photoFile,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              _placeholder(tint, iconData),
+                        )
+                      : _placeholder(tint, iconData),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Material(
+                      color: colors.surface.withAlpha(215),
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: onMore,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.more_horiz,
+                            size: 18,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    location.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    itemCountLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _placeholder(Color tint, IconData iconData) => ColoredBox(
+    color: tint.withAlpha(26),
+    child: Center(child: Icon(iconData, size: 38, color: tint)),
   );
 }
