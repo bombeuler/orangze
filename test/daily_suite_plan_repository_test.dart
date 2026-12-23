@@ -64,4 +64,41 @@ void main() {
     ]);
     expect(repository.getByDate('Me', DateTime(2026, 7, 14)), isNull);
   });
+
+  test('toggles, resets, and cleans checkedItemIds consistently', () async {
+    final day = DateTime(2026, 7, 13);
+    await repository.setItemsForDate('Me', day, ['laptop', 'bottle']);
+
+    await repository.toggleItemChecked('Me', day, 'laptop');
+    expect(repository.getByDate('Me', day)!.checkedItemIds, ['laptop']);
+
+    // Adding another item preserves existing checked items
+    await repository.setItemsForDate('Me', day, [
+      'laptop',
+      'bottle',
+      'umbrella',
+    ]);
+    expect(repository.getByDate('Me', day)!.checkedItemIds, ['laptop']);
+
+    // Removing a checked item drops it from checkedItemIds too
+    await repository.removeItemFromAllPlans('laptop');
+    expect(repository.getByDate('Me', day)!.checkedItemIds, isEmpty);
+
+    await repository.toggleItemChecked('Me', day, 'bottle');
+    await repository.resetCheckedItems('Me', day);
+    expect(repository.getByDate('Me', day)!.checkedItemIds, isEmpty);
+  });
+
+  test('copyFromDate copies yesterday items without copying checks', () async {
+    final yesterday = DateTime(2026, 7, 12);
+    final today = DateTime(2026, 7, 13);
+    await repository.setItemsForDate('Me', yesterday, ['laptop', 'bottle']);
+    await repository.toggleItemChecked('Me', yesterday, 'laptop');
+
+    await repository.copyFromDate('Me', yesterday, today);
+
+    final copied = repository.getByDate('Me', today)!;
+    expect(copied.itemIds, ['laptop', 'bottle']);
+    expect(copied.checkedItemIds, isEmpty);
+  });
 }

@@ -692,18 +692,21 @@ class BackupService {
         );
       }
     }
-    if (dailySuitePlans.any(
-      (plan) =>
-          plan.schemaVersion != 2 ||
-          plan.itemIds.toSet().length != plan.itemIds.length ||
+    if (dailySuitePlans.any((plan) {
+      final planItemIds = plan.itemIds.toSet();
+      final checkedSet = plan.checkedItemIds.toSet();
+      return plan.schemaVersion != 2 ||
+          planItemIds.length != plan.itemIds.length ||
+          checkedSet.length != plan.checkedItemIds.length ||
+          checkedSet.any((id) => !planItemIds.contains(id)) ||
           !identities.contains(plan.identity) ||
           plan.itemIds.any((id) => !itemIds.contains(id)) ||
           plan.itemIds.any(
             (id) =>
                 items.firstWhere((item) => item.id == id).identity !=
                 plan.identity,
-          ),
-    )) {
+          );
+    })) {
       throw const FormatException('Backup contains invalid daily bags');
     }
   }
@@ -751,6 +754,7 @@ class BackupService {
               identity: plan.identity,
               date: plan.date,
               itemIds: plan.itemIds,
+              checkedItemIds: plan.checkedItemIds,
               schemaVersion: plan.schemaVersion,
               createdAt: plan.createdAt,
               updatedAt: plan.updatedAt,

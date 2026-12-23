@@ -100,17 +100,25 @@ class SpacesListScreen extends StatelessWidget {
                             : const <String, Category>{};
                         context.watch<SuiteBloc>();
 
-                        final todayBagItemIds = activeIdentity == null
-                            ? const <String>[]
-                            : (context
-                                      .read<DailySuitePlanRepository>()
-                                      .getByDate(activeIdentity, DateTime.now())
-                                      ?.itemIds ??
-                                  const <String>[]);
+                        final todayBag = activeIdentity == null
+                            ? null
+                            : context
+                                  .read<DailySuitePlanRepository>()
+                                  .getByDate(activeIdentity, DateTime.now());
+                        final todayBagItemIds =
+                            todayBag?.itemIds ?? const <String>[];
                         final itemIds = items.map((item) => item.id).toSet();
                         final todayBagCount = todayBagItemIds
                             .where(itemIds.contains)
                             .length;
+                        final todayBagPackedCount =
+                            (todayBag?.checkedItemIds ?? const <String>[])
+                                .where(
+                                  (id) =>
+                                      itemIds.contains(id) &&
+                                      todayBagItemIds.contains(id),
+                                )
+                                .length;
                         final expiredCount = items
                             .where(
                               (item) =>
@@ -157,6 +165,7 @@ class SpacesListScreen extends StatelessWidget {
                               const SizedBox(height: 14),
                               _TodayFocusRow(
                                 todayBagCount: todayBagCount,
+                                todayBagPackedCount: todayBagPackedCount,
                                 expiredCount: expiredCount,
                                 expiringSoonCount: expiringSoonCount,
                                 onTapTodayBag: () => context.go('/suites'),
@@ -376,6 +385,7 @@ class _HomeSearchBar extends StatelessWidget {
 class _TodayFocusRow extends StatelessWidget {
   const _TodayFocusRow({
     required this.todayBagCount,
+    required this.todayBagPackedCount,
     required this.expiredCount,
     required this.expiringSoonCount,
     required this.onTapTodayBag,
@@ -383,6 +393,7 @@ class _TodayFocusRow extends StatelessWidget {
   });
 
   final int todayBagCount;
+  final int todayBagPackedCount;
   final int expiredCount;
   final int expiringSoonCount;
   final VoidCallback onTapTodayBag;
@@ -406,7 +417,9 @@ class _TodayFocusRow extends StatelessWidget {
             key: const ValueKey('home_today_bag_card'),
             icon: Icons.work_outline_rounded,
             title: l10n.todayBag,
-            subtitle: l10n.itemsCount(todayBagCount),
+            subtitle: todayBagPackedCount > 0
+                ? l10n.packedProgress(todayBagPackedCount, todayBagCount)
+                : l10n.itemsCount(todayBagCount),
             containerColor: colors.primaryContainer,
             foregroundColor: colors.onPrimaryContainer,
             onTap: onTapTodayBag,

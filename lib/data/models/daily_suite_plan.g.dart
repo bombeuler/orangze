@@ -21,6 +21,7 @@ class DailySuitePlanAdapter extends TypeAdapter<DailySuitePlan> {
       identity: fields[1] as String,
       date: fields[2] as DateTime,
       itemIds: (fields[3] as List?)?.cast<String>(),
+      checkedItemIds: (fields[7] as List?)?.cast<String>(),
       schemaVersion: fields[6] as int,
       createdAt: fields[4] as DateTime?,
       updatedAt: fields[5] as DateTime?,
@@ -30,7 +31,7 @@ class DailySuitePlanAdapter extends TypeAdapter<DailySuitePlan> {
   @override
   void write(BinaryWriter writer, DailySuitePlan obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -44,7 +45,9 @@ class DailySuitePlanAdapter extends TypeAdapter<DailySuitePlan> {
       ..writeByte(5)
       ..write(obj.updatedAt)
       ..writeByte(6)
-      ..write(obj.schemaVersion);
+      ..write(obj.schemaVersion)
+      ..writeByte(7)
+      ..write(obj.checkedItemIds);
   }
 
   @override
@@ -69,6 +72,9 @@ DailySuitePlan _$DailySuitePlanFromJson(Map<String, dynamic> json) =>
       date: DateTime.parse(json['date'] as String),
       itemIds:
           (json['itemIds'] as List<dynamic>?)?.map((e) => e as String).toList(),
+      checkedItemIds: (json['checkedItemIds'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
       schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 2,
       createdAt: json['createdAt'] == null
           ? null
@@ -87,4 +93,5 @@ Map<String, dynamic> _$DailySuitePlanToJson(DailySuitePlan instance) =>
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt.toIso8601String(),
       'schemaVersion': instance.schemaVersion,
+      'checkedItemIds': instance.checkedItemIds,
     };

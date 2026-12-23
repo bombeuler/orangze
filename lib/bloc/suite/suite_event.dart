@@ -54,3 +54,34 @@ class SetDailyBagItems extends SuiteEvent {
     required this.itemIds,
   });
 }
+
+class ToggleDailyBagItemChecked extends SuiteEvent {
+  final String identity;
+  final DateTime date;
+  final String itemId;
+
+  ToggleDailyBagItemChecked({
+    required this.identity,
+    required this.date,
+    required this.itemId,
+  });
+}
+
+class ResetDailyBagChecks extends SuiteEvent {
+  final String identity;
+  final DateTime date;
+
+  ResetDailyBagChecks({required this.identity, required this.date});
+}
+
+class CopyDailyBagFromDate extends SuiteEvent {
+  final String identity;
+  final DateTime sourceDate;
+  final DateTime targetDate;
+
+  CopyDailyBagFromDate({
+    required this.identity,
+    required this.sourceDate,
+    required this.targetDate,
+  });
+}

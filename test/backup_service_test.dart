@@ -539,6 +539,96 @@ void main() {
     expect(await target.readAsBytes(), [9]);
     expect(Hive.box<Item>(kItemsBox).containsKey('existing'), isTrue);
   });
+
+  test('preserves daily bag checkedItemIds across export and import', () async {
+    await Hive.box<Space>(kSpacesBox).put(
+      'space',
+      Space(id: 'space', name: 'Space', icon: 1, color: 2),
+    );
+    await Hive.box<Location>(kLocationsBox).put(
+      'location',
+      Location(id: 'location', spaceId: 'space', name: 'Location'),
+    );
+    await Hive.box<Item>(kItemsBox).putAll({
+      'item-1': Item(
+        id: 'item-1',
+        locationId: 'location',
+        name: 'Charger',
+        identity: 'Me',
+      ),
+      'item-2': Item(
+        id: 'item-2',
+        locationId: 'location',
+        name: 'Bottle',
+        identity: 'Me',
+      ),
+    });
+    await Hive.box<AppSettings>(kSettingsBox).put(
+      'singleton',
+      AppSettings(
+        defaultSpaceId: 'space',
+        identities: ['Me'],
+        activeIdentity: 'Me',
+      ),
+    );
+    await Hive.box<DailySuitePlan>(kDailySuitePlansBox).put(
+      'Me\u00002026-12-23',
+      DailySuitePlan(
+        id: 'Me\u00002026-12-23',
+        identity: 'Me',
+        date: DateTime(2026, 12, 23),
+        itemIds: ['item-1', 'item-2'],
+        checkedItemIds: ['item-1'],
+      ),
+    );
+
+    final exportPath = '${tempDirectory.path}/checked_bag.orangze';
+    final exported = await BackupService().export(filePath: exportPath);
+    expect(exported.success, isTrue);
+
+    await Hive.box<DailySuitePlan>(kDailySuitePlansBox).clear();
+    final imported = await BackupService().import(filePath: exportPath);
+    expect(imported.success, isTrue);
+
+    final restored = Hive.box<DailySuitePlan>(
+      kDailySuitePlansBox,
+    ).get('Me\u00002026-12-23')!;
+    expect(restored.itemIds, ['item-1', 'item-2']);
+    expect(restored.checkedItemIds, ['item-1']);
+  });
+
+  test('rejects daily bags whose checkedItemIds are not in itemIds', () async {
+    final data = _validBackupData();
+    data['items'] = [
+      Item(
+        id: 'item',
+        locationId: 'location',
+        name: 'Item',
+        identity: 'Me',
+      ).toJson(),
+    ];
+    data['settings'] = [
+      AppSettings(
+        defaultSpaceId: 'space',
+        identities: ['Me'],
+        activeIdentity: 'Me',
+      ).toJson(),
+    ];
+    data['dailyBagPlans'] = [
+      DailySuitePlan(
+        id: 'Me\u00002026-12-23',
+        identity: 'Me',
+        date: DateTime(2026, 12, 23),
+        itemIds: ['item'],
+        checkedItemIds: ['not-in-bag'],
+      ).toJson(),
+    ];
+    final backup = await _writeBackup(data, const {});
+
+    final result = await BackupService().import(filePath: backup.path);
+    expect(result.success, isFalse);
+    expect(result.message, 'Backup contains invalid daily bags');
+  });
 }
 
 Map<String, dynamic> _validBackupData() => {

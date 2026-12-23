@@ -53,12 +53,14 @@ class _SuitesHubScreenState extends State<SuitesHubScreen> {
               final suites = suiteState is SuitesLoaded
                   ? suiteState.suites
                   : <Suite>[];
+              final dailyRepo = context.read<DailySuitePlanRepository>();
               final bag = identity == null
                   ? null
-                  : context.read<DailySuitePlanRepository>().getByDate(
-                      identity,
-                      _date,
-                    );
+                  : dailyRepo.getByDate(identity, _date);
+              final yesterdayDate = _date.subtract(const Duration(days: 1));
+              final yesterdayBag = identity == null
+                  ? null
+                  : dailyRepo.getByDate(identity, yesterdayDate);
               return Scaffold(
                 floatingActionButton: _library
                     ? FloatingActionButton.extended(
@@ -108,6 +110,9 @@ class _SuitesHubScreenState extends State<SuitesHubScreen> {
                           : _DailyPlan(
                               date: _date,
                               itemIds: bag?.itemIds ?? const [],
+                              checkedItemIds: bag?.checkedItemIds ?? const [],
+                              yesterdayItemCount:
+                                  yesterdayBag?.itemIds.length ?? 0,
                               onPrevious: () => setState(
                                 () => _date = _date.subtract(
                                   const Duration(days: 1),
@@ -134,6 +139,32 @@ class _SuitesHubScreenState extends State<SuitesHubScreen> {
                                       context,
                                       identity,
                                       bag?.itemIds ?? const [],
+                                    ),
+                              onToggleChecked: identity == null
+                                  ? null
+                                  : (itemId) => context.read<SuiteBloc>().add(
+                                      ToggleDailyBagItemChecked(
+                                        identity: identity,
+                                        date: _date,
+                                        itemId: itemId,
+                                      ),
+                                    ),
+                              onResetChecks: identity == null
+                                  ? null
+                                  : () => context.read<SuiteBloc>().add(
+                                      ResetDailyBagChecks(
+                                        identity: identity,
+                                        date: _date,
+                                      ),
+                                    ),
+                              onCopyYesterday: identity == null
+                                  ? null
+                                  : () => context.read<SuiteBloc>().add(
+                                      CopyDailyBagFromDate(
+                                        identity: identity,
+                                        sourceDate: yesterdayDate,
+                                        targetDate: _date,
+                                      ),
                                     ),
                               onRemoveItem: identity == null
                                   ? null
@@ -286,32 +317,47 @@ class _DailyPlan extends StatelessWidget {
   const _DailyPlan({
     required this.date,
     required this.itemIds,
+    required this.checkedItemIds,
+    required this.yesterdayItemCount,
     required this.onPrevious,
     required this.onNext,
     required this.onToday,
     required this.onAddFromSuites,
     required this.onAddItems,
+    required this.onToggleChecked,
+    required this.onResetChecks,
+    required this.onCopyYesterday,
     required this.onRemoveItem,
   });
 
   final DateTime date;
   final List<String> itemIds;
+  final List<String> checkedItemIds;
+  final int yesterdayItemCount;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final VoidCallback onToday;
   final VoidCallback? onAddFromSuites;
   final VoidCallback? onAddItems;
+  final ValueChanged<String>? onToggleChecked;
+  final VoidCallback? onResetChecks;
+  final VoidCallback? onCopyYesterday;
   final ValueChanged<String>? onRemoveItem;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
     return BlocBuilder<ItemBloc, ItemState>(
       builder: (context, itemState) {
         final byId = itemState is ItemsLoaded
             ? {for (final item in itemState.items) item.id: item}
             : const <String, Item>{};
         final items = itemIds.map((id) => byId[id]).whereType<Item>().toList();
+        final checkedSet = checkedItemIds.toSet();
+        final packedCount = items
+            .where((item) => checkedSet.contains(item.id))
+            .length;
         final locationState = context.watch<LocationBloc>().state;
         final locations = locationState is LocationsLoaded
             ? locationState.locations
@@ -372,35 +418,218 @@ class _DailyPlan extends StatelessWidget {
             const SizedBox(height: 16),
             if (items.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(32),
-                child: Center(child: Text(l10n.dailyBagEmpty)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 28,
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      l10n.dailyBagEmpty,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (yesterdayItemCount > 0 && onCopyYesterday != null) ...[
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        key: const ValueKey('daily_bag_copy_yesterday_button'),
+                        onPressed: onCopyYesterday,
+                        icon: const Icon(Icons.content_copy_outlined, size: 18),
+                        label: Text(
+                          l10n.copyYesterdayCount(yesterdayItemCount),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               )
             else ...[
-              Text(
-                l10n.dailyBagItemsCount(items.length),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              ...items.map(
-                (item) => ListTile(
-                  leading: ItemThumbnail(
-                    imagePath: primaryImages[item.id]?.filePath,
-                    label: item.name,
-                    colorSeed: item.categoryId ?? item.name,
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            packedCount == items.length
+                                ? Icons.check_circle_rounded
+                                : Icons.checklist_rounded,
+                            size: 20,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              packedCount == items.length
+                                  ? '${l10n.packedProgress(packedCount, items.length)} · ${l10n.allPacked}'
+                                  : l10n.packedProgress(
+                                      packedCount,
+                                      items.length,
+                                    ),
+                              key: const ValueKey('daily_bag_progress_text'),
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          if (packedCount > 0 && onResetChecks != null)
+                            TextButton(
+                              key: const ValueKey(
+                                'daily_bag_reset_checks_button',
+                              ),
+                              onPressed: onResetChecks,
+                              child: Text(l10n.resetChecks),
+                            ),
+                          if (yesterdayItemCount > 0 &&
+                              onCopyYesterday != null)
+                            TextButton(
+                              key: const ValueKey(
+                                'daily_bag_copy_yesterday_button',
+                              ),
+                              onPressed: onCopyYesterday,
+                              child: Text(l10n.copyYesterday),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: items.isEmpty
+                              ? 0
+                              : packedCount / items.length,
+                          minHeight: 7,
+                        ),
+                      ),
+                    ],
                   ),
-                  title: Text(item.name),
-                  subtitle: Text(
-                    _buildLocationPath(item.locationId, locations, spaces),
-                  ),
-                  trailing: IconButton(
-                    tooltip: l10n.removeFromDailyBag,
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: onRemoveItem == null
-                        ? null
-                        : () => onRemoveItem!(item.id),
-                  ),
-                  onTap: () => context.push('/items/${item.id}'),
                 ),
               ),
+              ...items.map((item) {
+                final checked = checkedSet.contains(item.id);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Dismissible(
+                    key: ValueKey('daily_bag_dismiss_${item.id}'),
+                    direction: onRemoveItem == null
+                        ? DismissDirection.none
+                        : DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 20),
+                      decoration: BoxDecoration(
+                        color: colors.errorContainer,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(
+                        Icons.delete_outline,
+                        color: colors.onErrorContainer,
+                      ),
+                    ),
+                    onDismissed: (_) => onRemoveItem?.call(item.id),
+                    child: Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('daily_bag_row_${item.id}'),
+                        onTap: onToggleChecked == null
+                            ? null
+                            : () => onToggleChecked!(item.id),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                key: ValueKey('daily_bag_check_${item.id}'),
+                                value: checked,
+                                onChanged: onToggleChecked == null
+                                    ? null
+                                    : (_) => onToggleChecked!(item.id),
+                              ),
+                              Opacity(
+                                opacity: checked ? 0.55 : 1,
+                                child: ItemThumbnail(
+                                  imagePath: primaryImages[item.id]?.filePath,
+                                  size: 46,
+                                  label: item.name,
+                                  colorSeed: item.categoryId ?? item.name,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            decoration: checked
+                                                ? TextDecoration.lineThrough
+                                                : null,
+                                            color: checked
+                                                ? colors.onSurfaceVariant
+                                                : null,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _buildLocationPath(
+                                        item.locationId,
+                                        locations,
+                                        spaces,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuButton<String>(
+                                tooltip: l10n.moreOptions,
+                                onSelected: (action) {
+                                  if (action == 'detail') {
+                                    context.push('/items/${item.id}');
+                                  } else if (action == 'remove') {
+                                    onRemoveItem?.call(item.id);
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: 'detail',
+                                    child: Text(l10n.viewDetails),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text(
+                                      l10n.removeFromDailyBag,
+                                      style: TextStyle(color: colors.error),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
             ],
           ],
         );

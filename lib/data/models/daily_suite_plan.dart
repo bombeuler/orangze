@@ -13,11 +13,13 @@ class DailySuitePlan extends HiveObject {
     required this.identity,
     required DateTime date,
     List<String>? itemIds,
+    List<String>? checkedItemIds,
     this.schemaVersion = 2,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : date = DateTime(date.year, date.month, date.day),
        itemIds = itemIds ?? [],
+       checkedItemIds = checkedItemIds ?? [],
        createdAt = createdAt ?? DateTime.now(),
        updatedAt = updatedAt ?? DateTime.now();
 
@@ -42,6 +44,9 @@ class DailySuitePlan extends HiveObject {
 
   @HiveField(6)
   int schemaVersion;
+
+  @HiveField(7)
+  List<String> checkedItemIds;
 
   factory DailySuitePlan.fromJson(Map<String, dynamic> json) =>
       _$DailySuitePlanFromJson(json);

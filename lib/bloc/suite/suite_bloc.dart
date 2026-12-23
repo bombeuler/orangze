@@ -22,6 +22,9 @@ class SuiteBloc extends Bloc<SuiteEvent, SuiteState> {
     on<DeleteSuite>(_onDeleteSuite);
     on<MoveSuiteMembers>(_onMoveSuiteMembers);
     on<SetDailyBagItems>(_onSetDailyBagItems);
+    on<ToggleDailyBagItemChecked>(_onToggleDailyBagItemChecked);
+    on<ResetDailyBagChecks>(_onResetDailyBagChecks);
+    on<CopyDailyBagFromDate>(_onCopyDailyBagFromDate);
   }
 
   void _onLoadSuites(LoadSuites event, Emitter<SuiteState> emit) {
@@ -116,6 +119,50 @@ class SuiteBloc extends Bloc<SuiteEvent, SuiteState> {
         event.itemIds,
       );
       emit(SuiteSaved());
+      add(LoadSuites());
+    } catch (error) {
+      emit(SuiteError(error.toString()));
+    }
+  }
+
+  Future<void> _onToggleDailyBagItemChecked(
+    ToggleDailyBagItemChecked event,
+    Emitter<SuiteState> emit,
+  ) async {
+    try {
+      await _dailyPlanRepo.toggleItemChecked(
+        event.identity,
+        event.date,
+        event.itemId,
+      );
+      add(LoadSuites());
+    } catch (error) {
+      emit(SuiteError(error.toString()));
+    }
+  }
+
+  Future<void> _onResetDailyBagChecks(
+    ResetDailyBagChecks event,
+    Emitter<SuiteState> emit,
+  ) async {
+    try {
+      await _dailyPlanRepo.resetCheckedItems(event.identity, event.date);
+      add(LoadSuites());
+    } catch (error) {
+      emit(SuiteError(error.toString()));
+    }
+  }
+
+  Future<void> _onCopyDailyBagFromDate(
+    CopyDailyBagFromDate event,
+    Emitter<SuiteState> emit,
+  ) async {
+    try {
+      await _dailyPlanRepo.copyFromDate(
+        event.identity,
+        event.sourceDate,
+        event.targetDate,
+      );
       add(LoadSuites());
     } catch (error) {
       emit(SuiteError(error.toString()));

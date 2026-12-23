@@ -308,6 +308,12 @@ class AppLocalizations {
       'linkedReminders': 'Reminders',
       'decreaseQuantity': 'Decrease quantity',
       'increaseQuantity': 'Increase quantity',
+      'packedProgress': 'Packed {packed}/{total}',
+      'allPacked': 'All packed',
+      'resetChecks': 'Reset checks',
+      'copyYesterday': 'Copy yesterday',
+      'copyYesterdayCount': 'Copy yesterday ({count})',
+      'viewDetails': 'View details',
     },
     'zh': {
       'appTitle': 'Orangze',
@@ -593,6 +599,12 @@ class AppLocalizations {
       'linkedReminders': '关联提醒',
       'decreaseQuantity': '减少数量',
       'increaseQuantity': '增加数量',
+      'packedProgress': '已装包 {packed}/{total}',
+      'allPacked': '已全部装好',
+      'resetChecks': '重置勾选',
+      'copyYesterday': '复制昨日',
+      'copyYesterdayCount': '复制昨日清单（{count} 件）',
+      'viewDetails': '查看详情',
     },
   };
 
@@ -936,6 +948,19 @@ class AppLocalizations {
   String get linkedReminders => _get('linkedReminders');
   String get decreaseQuantity => _get('decreaseQuantity');
   String get increaseQuantity => _get('increaseQuantity');
+
+  String packedProgress(int packed, int total) => _get(
+    'packedProgress',
+  ).replaceAll('{packed}', '$packed').replaceAll('{total}', '$total');
+
+  String get allPacked => _get('allPacked');
+  String get resetChecks => _get('resetChecks');
+  String get copyYesterday => _get('copyYesterday');
+
+  String copyYesterdayCount(int count) =>
+      _get('copyYesterdayCount').replaceAll('{count}', '$count');
+
+  String get viewDetails => _get('viewDetails');
 }
 
 class _AppLocalizationsDelegate
