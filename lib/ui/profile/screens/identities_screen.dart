@@ -395,8 +395,9 @@ class _IdentityEditorScreenState extends State<_IdentityEditorScreen> {
       return;
     }
     if (path == null) return;
-    if (_pickedAvatar && _avatarPath != null)
+    if (_pickedAvatar && _avatarPath != null) {
       await deleteImageFile(_avatarPath!);
+    }
     setState(() {
       _avatarPath = path;
       _pickedAvatar = true;
@@ -404,8 +405,9 @@ class _IdentityEditorScreenState extends State<_IdentityEditorScreen> {
   }
 
   Future<void> _removeAvatar() async {
-    if (_pickedAvatar && _avatarPath != null)
+    if (_pickedAvatar && _avatarPath != null) {
       await deleteImageFile(_avatarPath!);
+    }
     setState(() {
       _avatarPath = null;
       _pickedAvatar = false;

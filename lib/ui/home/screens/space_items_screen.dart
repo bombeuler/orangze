@@ -226,10 +226,12 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                       PopupMenuButton<String>(
                         key: const ValueKey('space_overflow_menu'),
                         onSelected: (value) {
-                          if (value == 'locations')
+                          if (value == 'locations') {
                             context.push('/spaces/${space.id}/locations');
-                          if (value == 'edit')
+                          }
+                          if (value == 'edit') {
                             context.push('/spaces/${space.id}/edit');
+                          }
                         },
                         itemBuilder: (context) => [
                           PopupMenuItem(
@@ -280,8 +282,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
   ) => BlocBuilder<LocationBloc, LocationState>(
     builder: (context, locationState) {
       final l10n = AppLocalizations.of(context);
-      if (locationState is! LocationsLoaded)
+      if (locationState is! LocationsLoaded) {
         return const Center(child: CircularProgressIndicator());
+      }
       final locations = locationState.locations
           .where((location) => location.spaceId == space.id)
           .toList();
@@ -410,8 +413,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
       if (_uncategorized && item.categoryId != null) return false;
       if (!_uncategorized &&
           selectedCategory != null &&
-          !categoryIds.contains(item.categoryId))
+          !categoryIds.contains(item.categoryId)) {
         return false;
+      }
       return _locationId == null || item.locationId == _locationId;
     }).toList();
   }
@@ -768,8 +772,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
 
   String _emptyMessage(AppLocalizations l10n) {
     if (_locationId != null) return l10n.noItemsAtLocation;
-    if (_uncategorized || _rootCategoryId != null)
+    if (_uncategorized || _rootCategoryId != null) {
       return l10n.noItemsInCategory;
+    }
     return l10n.noItems;
   }
 
@@ -836,8 +841,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
   Future<void> _moveSelected() async {
     final locationState = context.read<LocationBloc>().state;
     final spaceState = context.read<SpaceBloc>().state;
-    if (locationState is! LocationsLoaded || spaceState is! SpacesLoaded)
+    if (locationState is! LocationsLoaded || spaceState is! SpacesLoaded) {
       return;
+    }
     final destination = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -915,8 +921,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
         ],
       ),
     );
-    if (confirmed == true && mounted)
+    if (confirmed == true && mounted) {
       context.read<ItemBloc>().add(DeleteItems(_selectedIds.toList()));
+    }
   }
 
   void _addItem(Space space) {

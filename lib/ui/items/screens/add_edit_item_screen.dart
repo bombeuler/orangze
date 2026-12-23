@@ -877,17 +877,17 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         ),
       ),
     );
-    if (draft == null || !mounted) return null;
+    if (draft == null || !context.mounted) return null;
     try {
       final created = await context.read<CategoryRepository>().create(
         name: draft.name,
         parentId: draft.parentId,
       );
-      if (!mounted) return null;
+      if (!context.mounted) return null;
       context.read<CategoryBloc>().add(LoadCategories());
       return created;
     } catch (error) {
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

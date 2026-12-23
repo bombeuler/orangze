@@ -673,7 +673,7 @@ Future<File> _writeBackup(
   final file = File(
     '${Directory.systemTemp.path}/backup_${DateTime.now().microsecondsSinceEpoch}.orangze',
   );
-  await file.writeAsBytes(ZipEncoder().encode(archive)!);
+  await file.writeAsBytes(ZipEncoder().encode(archive));
   return file;
 }
 

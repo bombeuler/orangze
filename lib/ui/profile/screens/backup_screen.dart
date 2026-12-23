@@ -264,17 +264,15 @@ class _BackupScreenState extends State<BackupScreen> {
 
   Future<void> _import(BackupService svc) async {
     // First, pick file and preview
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['orangze', 'zip'],
     );
-    if (result == null ||
-        result.files.isEmpty ||
-        result.files.first.path == null) {
+    if (picked == null || picked.path == null) {
       return;
     }
 
-    final filePath = result.files.first.path!;
+    final filePath = picked.path!;
 
     // Preview
     final meta = await svc.preview(filePath);

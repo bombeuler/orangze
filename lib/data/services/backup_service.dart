@@ -196,30 +196,27 @@ class BackupService {
       final zipBytes = await Isolate.run(
         () => _encodeBackupArchive(archiveEntries),
       );
-      if (zipBytes == null) {
-        return const BackupResult(
-          success: false,
-          message: 'Compression failed',
-        );
-      }
       if (zipBytes.length > _maxArchiveBytes) {
         throw const FormatException('Backup file is too large');
       }
 
       onProgress?.call('Saving file...', 0.9);
-      final result =
-          filePath ??
-          await FilePicker.platform.saveFile(
-            dialogTitle: 'Save Backup',
-            fileName:
-                'orangze_backup_${DateTime.now().millisecondsSinceEpoch}.orangze',
-            bytes: zipBytes,
-          );
+      String? result = filePath;
       if (result == null) {
-        return const BackupResult(success: false, message: 'Cancelled');
-      }
-      if (filePath != null) {
-        await File(filePath).writeAsBytes(zipBytes);
+        final savedUri = await FilePicker.saveFile(
+          dialogTitle: 'Save Backup',
+          fileName:
+              'orangze_backup_${DateTime.now().millisecondsSinceEpoch}.orangze',
+          bytes: zipBytes,
+        );
+        if (savedUri == null) {
+          return const BackupResult(success: false, message: 'Cancelled');
+        }
+        result = savedUri.scheme == 'file'
+            ? savedUri.toFilePath()
+            : savedUri.toString();
+      } else {
+        await File(result).writeAsBytes(zipBytes);
       }
 
       onProgress?.call('Done', 1.0);
@@ -270,11 +267,11 @@ class BackupService {
   }) async {
     try {
       if (filePath == null) {
-        final pick = await FilePicker.platform.pickFiles(type: FileType.any);
-        if (pick == null || pick.files.isEmpty) {
+        final pick = await FilePicker.pickFile(type: FileType.any);
+        if (pick == null) {
           return const BackupResult(success: false, message: 'Cancelled');
         }
-        filePath = pick.files.first.path;
+        filePath = pick.path;
         if (filePath == null) {
           return const BackupResult(
             success: false,
@@ -1010,15 +1007,14 @@ typedef _DecodedBackupArchive = ({
   List<({String name, Uint8List bytes})> imageEntries,
 });
 
-Uint8List? _encodeBackupArchive(
+Uint8List _encodeBackupArchive(
   List<({String name, Uint8List bytes})> entries,
 ) {
   final archive = Archive();
   for (final entry in entries) {
     archive.addFile(ArchiveFile(entry.name, entry.bytes.length, entry.bytes));
   }
-  final encoded = ZipEncoder().encode(archive);
-  return encoded == null ? null : Uint8List.fromList(encoded);
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
 _DecodedBackupArchive _decodeAndValidateBackupArchive(

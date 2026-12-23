@@ -579,8 +579,9 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     final tags = context.read<TagBloc>().state;
     if (locations is! LocationsLoaded ||
         categories is! CategoriesLoaded ||
-        tags is! TagsLoaded)
+        tags is! TagsLoaded) {
       return;
+    }
     final selection = await showModalBottomSheet<_ItemFilters>(
       context: context,
       isScrollControlled: true,
@@ -1140,8 +1141,9 @@ class _ItemFiltersSheetState extends State<_ItemFiltersSheet> {
         ),
       ],
     );
-    if (selected != null && mounted)
+    if (selected != null && mounted) {
       setState(() => _locationId = selected.value);
+    }
   }
 
   Future<void> _pickCategory() async {
@@ -1161,8 +1163,9 @@ class _ItemFiltersSheetState extends State<_ItemFiltersSheet> {
         ),
       ],
     );
-    if (selected != null && mounted)
+    if (selected != null && mounted) {
       setState(() => _categoryId = selected.value);
+    }
   }
 
   Future<void> _pickTag() async {

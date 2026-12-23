@@ -5,7 +5,7 @@ import '../../../l10n/l10n.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static const _version = '1.2.0';
+  static const _version = '1.2.1';
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +44,7 @@ class AboutScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  l10n.version + ' $_version',
+                  '${l10n.version} $_version',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colors.onPrimaryContainer.withAlpha(190),
                   ),

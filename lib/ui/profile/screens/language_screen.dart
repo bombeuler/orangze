@@ -16,8 +16,9 @@ class LanguageScreen extends StatelessWidget {
       appBar: AppBar(title: Text(l10n.language)),
       body: BlocBuilder<SettingsBloc, SettingsState>(
         builder: (context, state) {
-          if (state is! SettingsLoaded)
+          if (state is! SettingsLoaded) {
             return const Center(child: CircularProgressIndicator());
+          }
           final locale = state.settings.locale ?? 'zh';
           return ListView(
             padding: const EdgeInsets.all(16),

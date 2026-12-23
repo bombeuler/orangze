@@ -18,16 +18,21 @@ void main() {
       'orangze_search_',
     );
     Hive.init(temporaryDirectory.path);
-    if (!Hive.isAdapterRegistered(kItemTypeId))
+    if (!Hive.isAdapterRegistered(kItemTypeId)) {
       Hive.registerAdapter(ItemAdapter());
-    if (!Hive.isAdapterRegistered(kLocationTypeId))
+    }
+    if (!Hive.isAdapterRegistered(kLocationTypeId)) {
       Hive.registerAdapter(LocationAdapter());
-    if (!Hive.isAdapterRegistered(kSpaceTypeId))
+    }
+    if (!Hive.isAdapterRegistered(kSpaceTypeId)) {
       Hive.registerAdapter(SpaceAdapter());
-    if (!Hive.isAdapterRegistered(kSuiteTypeId))
+    }
+    if (!Hive.isAdapterRegistered(kSuiteTypeId)) {
       Hive.registerAdapter(SuiteAdapter());
-    if (!Hive.isAdapterRegistered(kTagTypeId))
+    }
+    if (!Hive.isAdapterRegistered(kTagTypeId)) {
       Hive.registerAdapter(TagAdapter());
+    }
     await Hive.openBox<Item>(kItemsBox);
     await Hive.openBox<Location>(kLocationsBox);
     await Hive.openBox<Space>(kSpacesBox);

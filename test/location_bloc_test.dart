@@ -21,12 +21,15 @@ void main() {
       'orangze_location_test_',
     );
     Hive.init(tempDirectory.path);
-    if (!Hive.isAdapterRegistered(kLocationTypeId))
+    if (!Hive.isAdapterRegistered(kLocationTypeId)) {
       Hive.registerAdapter(LocationAdapter());
-    if (!Hive.isAdapterRegistered(kItemTypeId))
+    }
+    if (!Hive.isAdapterRegistered(kItemTypeId)) {
       Hive.registerAdapter(ItemAdapter());
-    if (!Hive.isAdapterRegistered(kAppSettingsTypeId))
+    }
+    if (!Hive.isAdapterRegistered(kAppSettingsTypeId)) {
       Hive.registerAdapter(AppSettingsAdapter());
+    }
     await Hive.openBox<Location>(kLocationsBox);
     await Hive.openBox<Item>(kItemsBox);
     await Hive.openBox<AppSettings>(kSettingsBox);

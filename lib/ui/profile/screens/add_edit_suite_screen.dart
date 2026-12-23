@@ -207,8 +207,9 @@ class _AddEditSuiteScreenState extends State<AddEditSuiteScreen> {
 
   Future<void> _chooseItems() async {
     final settings = context.read<SettingsBloc>().state;
-    if (settings is! SettingsLoaded || settings.settings.activeIdentity == null)
+    if (settings is! SettingsLoaded || settings.settings.activeIdentity == null) {
       return;
+    }
     final selected = await Navigator.of(context).push<Set<String>>(
       MaterialPageRoute(
         builder: (_) => ItemMultiSelectPickerScreen(
