@@ -283,6 +283,14 @@ class AppLocalizations {
       'quickFilterExpired': 'Expired',
       'quickFilterOutOfStock': 'Out of stock',
       'quickFilterNoPhoto': 'No photo',
+      'todayBag': 'Today\'s bag',
+      'expiryAlert': 'Expiry alert',
+      'frequentItems': 'Frequent items',
+      'viewAll': 'View all',
+      'mySpaces': 'My spaces',
+      'expiredAndExpiring': '{expired} expired · {expiring} soon',
+      'expiredCount': '{count} expired',
+      'expiringCount': '{count} expiring soon',
     },
     'zh': {
       'appTitle': 'Orangze',
@@ -543,6 +551,14 @@ class AppLocalizations {
       'quickFilterExpired': '已过期',
       'quickFilterOutOfStock': '缺货',
       'quickFilterNoPhoto': '无图',
+      'todayBag': '今日携带',
+      'expiryAlert': '到期提醒',
+      'frequentItems': '常用物品',
+      'viewAll': '查看全部',
+      'mySpaces': '我的空间',
+      'expiredAndExpiring': '{expired} 已过期 · {expiring} 临期',
+      'expiredCount': '{count} 件已过期',
+      'expiringCount': '{count} 件临期',
     },
   };
 
@@ -849,6 +865,21 @@ class AppLocalizations {
   String get quickFilterExpired => _get('quickFilterExpired');
   String get quickFilterOutOfStock => _get('quickFilterOutOfStock');
   String get quickFilterNoPhoto => _get('quickFilterNoPhoto');
+  String get todayBag => _get('todayBag');
+  String get expiryAlert => _get('expiryAlert');
+  String get frequentItems => _get('frequentItems');
+  String get viewAll => _get('viewAll');
+  String get mySpaces => _get('mySpaces');
+
+  String expiredAndExpiring(int expired, int expiring) => _get(
+    'expiredAndExpiring',
+  ).replaceAll('{expired}', '$expired').replaceAll('{expiring}', '$expiring');
+
+  String expiredCount(int count) =>
+      _get('expiredCount').replaceAll('{count}', '$count');
+
+  String expiringCount(int count) =>
+      _get('expiringCount').replaceAll('{count}', '$count');
 }
 
 class _AppLocalizationsDelegate
