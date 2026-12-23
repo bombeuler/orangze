@@ -52,6 +52,7 @@ class AddEditItemScreen extends StatefulWidget {
 
 class _AddEditItemScreenState extends State<AddEditItemScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _nameFocusNode = FocusNode();
   late final TextEditingController _nameController;
   late final TextEditingController _noteController;
   final TextEditingController _quantityController = TextEditingController(
@@ -71,6 +72,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   late String _itemId; // Pre-generated for new items so photos can link to it
   bool _saved = false;
   bool _isSaving = false;
+  bool _saveAndContinue = false;
+  String _lastSavedName = '';
 
   bool get isEditing => widget.itemId != null;
 
@@ -144,6 +147,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         ).discardNewPaths(_originalImagePaths, _imagePaths),
       );
     }
+    _nameFocusNode.dispose();
     _nameController.dispose();
     _noteController.dispose();
     _quantityController.dispose();
@@ -159,7 +163,10 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         if (state is ItemSaved && _isSaving) {
           _commitImagesAndClose();
         } else if (state is ItemError && _isSaving) {
-          setState(() => _isSaving = false);
+          setState(() {
+            _isSaving = false;
+            _saveAndContinue = false;
+          });
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(state.message)));
@@ -171,11 +178,37 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
           actions: [
             TextButton(
               key: const ValueKey('item_save_button'),
-              onPressed: _isSaving ? null : _save,
+              onPressed: _isSaving ? null : () => _save(),
               child: Text(_isSaving ? l10n.saving : l10n.save),
             ),
           ],
         ),
+        bottomNavigationBar: isEditing
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('item_save_and_continue_button'),
+                          onPressed: _isSaving
+                              ? null
+                              : () => _save(continueAdding: true),
+                          icon: const Icon(Icons.add_circle_outline, size: 18),
+                          label: Text(l10n.saveAndContinue),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      FilledButton(
+                        onPressed: _isSaving ? null : () => _save(),
+                        child: Text(_isSaving ? l10n.saving : l10n.save),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Form(
@@ -201,6 +234,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                 // Name
                 TextFormField(
                   key: const ValueKey('item_name_field'),
+                  focusNode: _nameFocusNode,
                   controller: _nameController,
                   decoration: InputDecoration(
                     labelText: l10n.itemName,
@@ -225,8 +259,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   keyboardType: TextInputType.number,
                   validator: (value) {
                     final quantity = int.tryParse(value ?? '');
-                    return quantity == null || quantity < 1
-                        ? l10n.quantityAtLeastOne
+                    return quantity == null || quantity < 0
+                        ? l10n.quantityAtLeastZero
                         : null;
                   },
                 ),
@@ -477,9 +511,12 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     );
   }
 
-  void _save() {
+  void _save({bool continueAdding = false}) {
     if (_isSaving || !(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _saveAndContinue = !isEditing && continueAdding;
+    });
     final tagState = context.read<TagBloc>().state;
     final categoryState = context.read<CategoryBloc>().state;
     final tagIds = tagState is TagsLoaded
@@ -495,6 +532,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         ? null
         : _selectedCategoryId;
     final name = _nameController.text.trim();
+    _lastSavedName = name;
     final quantity = int.parse(_quantityController.text);
     final locationId = _selectedLocationId!;
 
@@ -549,11 +587,42 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         draftPaths: _imagePaths,
       );
       if (!mounted) return;
+      if (_saveAndContinue) {
+        final savedName = _lastSavedName;
+        setState(() {
+          _itemId = generateId();
+          _nameController.clear();
+          _noteController.clear();
+          _quantityController.text = '1';
+          _expiryDate = null;
+          _isFrequent = false;
+          _selectedTagIds = [];
+          _imagePaths = [];
+          _originalImagePaths = [];
+          _saved = false;
+          _isSaving = false;
+          _saveAndContinue = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).itemSavedContinue(savedName),
+            ),
+          ),
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _nameFocusNode.requestFocus();
+        });
+        return;
+      }
       _saved = true;
       if (context.canPop()) context.pop();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _isSaving = false);
+      setState(() {
+        _isSaving = false;
+        _saveAndContinue = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context).photoSaveFailed('$error')),

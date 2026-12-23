@@ -294,6 +294,20 @@ class AppLocalizations {
       'viewByCategory': 'By category',
       'viewByLocation': 'By location',
       'locationsCount': '{count} locations',
+      'quantityAtLeastZero': 'Quantity must be 0 or more',
+      'saveAndContinue': 'Save & add another',
+      'itemSavedContinue': 'Saved "{name}". Ready for the next item.',
+      'setReminder': 'Set reminder',
+      'reminderAdded': 'Reminder added',
+      'addToTodayBag': 'Add to today\'s bag',
+      'addedToTodayBag': 'Added to today\'s bag',
+      'alreadyInTodayBag': 'Already in today\'s bag',
+      'duplicateItem': 'Duplicate item',
+      'itemDuplicated': 'Item duplicated',
+      'copySuffix': 'Copy',
+      'linkedReminders': 'Reminders',
+      'decreaseQuantity': 'Decrease quantity',
+      'increaseQuantity': 'Increase quantity',
     },
     'zh': {
       'appTitle': 'Orangze',
@@ -565,6 +579,20 @@ class AppLocalizations {
       'viewByCategory': '按分类',
       'viewByLocation': '按位置',
       'locationsCount': '{count} 个位置',
+      'quantityAtLeastZero': '数量不能为负数',
+      'saveAndContinue': '保存并继续',
+      'itemSavedContinue': '已保存“{name}”，可继续添加下一件',
+      'setReminder': '设提醒',
+      'reminderAdded': '已添加提醒',
+      'addToTodayBag': '加入今日携带',
+      'addedToTodayBag': '已加入今日携带',
+      'alreadyInTodayBag': '已在今日携带清单中',
+      'duplicateItem': '复制物品',
+      'itemDuplicated': '已复制该物品',
+      'copySuffix': '副本',
+      'linkedReminders': '关联提醒',
+      'decreaseQuantity': '减少数量',
+      'increaseQuantity': '增加数量',
     },
   };
 
@@ -892,6 +920,22 @@ class AppLocalizations {
 
   String locationsCount(int count) =>
       _get('locationsCount').replaceAll('{count}', '$count');
+
+  String get quantityAtLeastZero => _get('quantityAtLeastZero');
+  String get saveAndContinue => _get('saveAndContinue');
+  String itemSavedContinue(String name) =>
+      _get('itemSavedContinue').replaceAll('{name}', name);
+  String get setReminder => _get('setReminder');
+  String get reminderAdded => _get('reminderAdded');
+  String get addToTodayBag => _get('addToTodayBag');
+  String get addedToTodayBag => _get('addedToTodayBag');
+  String get alreadyInTodayBag => _get('alreadyInTodayBag');
+  String get duplicateItem => _get('duplicateItem');
+  String get itemDuplicated => _get('itemDuplicated');
+  String get copySuffix => _get('copySuffix');
+  String get linkedReminders => _get('linkedReminders');
+  String get decreaseQuantity => _get('decreaseQuantity');
+  String get increaseQuantity => _get('increaseQuantity');
 }
 
 class _AppLocalizationsDelegate

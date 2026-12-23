@@ -161,7 +161,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('item_quantity_field')),
-      '0',
+      '-1',
     );
     final invalidItemSaveButton = find.byKey(
       const ValueKey('item_save_button'),
@@ -176,8 +176,8 @@ void main() {
       isTrue,
     );
     expect(
-      find.text('Quantity must be at least 1').evaluate().isNotEmpty ||
-          find.text('数量至少为 1').evaluate().isNotEmpty,
+      find.text('Quantity must be 0 or more').evaluate().isNotEmpty ||
+          find.text('数量不能为负数').evaluate().isNotEmpty,
       isTrue,
     );
     await tester.tap(find.byType(BackButton));
