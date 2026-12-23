@@ -30,6 +30,21 @@ void main() {
 
     expect(find.byType(Image), findsOneWidget);
   });
+
+  testWidgets('renders a monogram fallback when label is provided', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ItemThumbnail(label: '充电器', colorSeed: '数码'),
+        ),
+      ),
+    );
+
+    expect(find.text('充'), findsOneWidget);
+    expect(find.byIcon(Icons.inventory_2_outlined), findsNothing);
+  });
 }
 
 const _onePixelPng = <int>[

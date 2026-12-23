@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../../data/models/item_image.dart';
 import '../../../../../../data/repositories/item_image_repository.dart';
+import '../../../../../../l10n/l10n.dart';
 import '../../../common/widgets/item_thumbnail.dart';
 
 class ItemCard extends StatelessWidget {
@@ -38,8 +39,10 @@ class ItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
     final resolvedImages = images ?? ItemImageRepository().getByItemId(itemId);
     final hasPhoto = resolvedImages.isNotEmpty;
+    final isOutOfStock = quantity <= 0;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -55,19 +58,24 @@ class ItemCard extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              Stack(
-                children: [
-                  ItemThumbnail(
-                    imagePath: hasPhoto ? resolvedImages.first.filePath : null,
-                    size: 64,
-                  ),
-                  if (resolvedImages.length > 1)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: _PhotoCount(count: resolvedImages.length),
+              Opacity(
+                opacity: isOutOfStock ? 0.6 : 1,
+                child: Stack(
+                  children: [
+                    ItemThumbnail(
+                      imagePath: hasPhoto ? resolvedImages.first.filePath : null,
+                      size: 64,
+                      label: name,
+                      colorSeed: categoryLabel ?? name,
                     ),
-                ],
+                    if (resolvedImages.length > 1)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: _PhotoCount(count: resolvedImages.length),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -79,12 +87,20 @@ class ItemCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             name,
-                            style: Theme.of(context).textTheme.titleSmall,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  color: isOutOfStock
+                                      ? colors.onSurfaceVariant
+                                      : null,
+                                ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        _QuantityBadge(quantity: quantity),
+                        _QuantityBadge(
+                          quantity: quantity,
+                          outOfStockLabel: l10n.outOfStock,
+                        ),
                       ],
                     ),
                     if (locationPath != null && locationPath!.isNotEmpty) ...[
@@ -157,15 +173,28 @@ class _PhotoCount extends StatelessWidget {
 
 class _QuantityBadge extends StatelessWidget {
   final int quantity;
-  const _QuantityBadge({required this.quantity});
+  final String outOfStockLabel;
+  const _QuantityBadge({required this.quantity, required this.outOfStockLabel});
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(left: 8),
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.secondaryContainer,
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text('×$quantity', style: Theme.of(context).textTheme.bodySmall),
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isOutOfStock = quantity <= 0;
+    return Container(
+      margin: const EdgeInsets.only(left: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: isOutOfStock
+            ? colors.errorContainer
+            : colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        isOutOfStock ? outOfStockLabel : '×$quantity',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: isOutOfStock ? colors.onErrorContainer : null,
+          fontWeight: isOutOfStock ? FontWeight.w600 : null,
+        ),
+      ),
+    );
+  }
 }

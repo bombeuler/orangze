@@ -1007,9 +1007,14 @@ class _SpaceItemGridTile extends StatelessWidget {
                 builder: (context, constraints) => Stack(
                   children: [
                     Center(
-                      child: ItemThumbnail(
-                        imagePath: imagePath,
-                        size: constraints.maxWidth,
+                      child: Opacity(
+                        opacity: item.quantity <= 0 ? 0.6 : 1,
+                        child: ItemThumbnail(
+                          imagePath: imagePath,
+                          size: constraints.maxWidth,
+                          label: item.name,
+                          colorSeed: categoryLabel ?? item.name,
+                        ),
                       ),
                     ),
                     if (selectionMode)
@@ -1038,8 +1043,15 @@ class _SpaceItemGridTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '×${item.quantity}',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  item.quantity <= 0
+                      ? AppLocalizations.of(context).outOfStock
+                      : '×${item.quantity}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: item.quantity <= 0
+                        ? Theme.of(context).colorScheme.error
+                        : null,
+                    fontWeight: item.quantity <= 0 ? FontWeight.w600 : null,
+                  ),
                 ),
               ],
             ),

@@ -18,4 +18,15 @@ void main() {
     expect(AppTheme.dark(8).scaffoldBackgroundColor, palette.darkBackground);
     expect(AppTheme.seedColor(8), const Color(0xFFB75B96));
   });
+
+  test('sets contrasting status bar icon brightness for light and dark themes', () {
+    expect(
+      AppTheme.light().appBarTheme.systemOverlayStyle?.statusBarIconBrightness,
+      Brightness.dark,
+    );
+    expect(
+      AppTheme.dark().appBarTheme.systemOverlayStyle?.statusBarIconBrightness,
+      Brightness.light,
+    );
+  });
 }

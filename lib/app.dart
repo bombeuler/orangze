@@ -319,7 +319,13 @@ class OrangzeApp extends StatelessWidget {
               path: '/items',
               pageBuilder: (_, state) => NoTransitionPage<void>(
                 key: state.pageKey,
-                child: const ItemsListScreen(),
+                child: ItemsListScreen(
+                  initialQuickFilter: parseItemQuickFilter(
+                    state.uri.queryParameters['filter'],
+                  ),
+                  autoFocusSearch:
+                      state.uri.queryParameters['focusSearch'] == '1',
+                ),
               ),
               routes: [
                 GoRoute(

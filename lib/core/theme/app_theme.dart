@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class ThemePalette {
   final String nameEn;
@@ -134,6 +135,19 @@ class AppTheme {
     return _theme(scheme, palette.darkBackground);
   }
 
+  static SystemUiOverlayStyle overlayStyleFor(ColorScheme scheme) {
+    final isDark = scheme.brightness == Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: scheme.surface,
+      systemNavigationBarIconBrightness: isDark
+          ? Brightness.light
+          : Brightness.dark,
+    );
+  }
+
   static ThemeData _theme(ColorScheme scheme, Color background) => ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -157,6 +171,7 @@ class AppTheme {
       scrolledUnderElevation: 0,
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: overlayStyleFor(scheme),
       titleTextStyle: TextStyle(
         color: scheme.onSurface,
         fontSize: 22,

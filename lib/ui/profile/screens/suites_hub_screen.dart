@@ -384,6 +384,8 @@ class _DailyPlan extends StatelessWidget {
                 (item) => ListTile(
                   leading: ItemThumbnail(
                     imagePath: primaryImages[item.id]?.filePath,
+                    label: item.name,
+                    colorSeed: item.categoryId ?? item.name,
                   ),
                   title: Text(item.name),
                   subtitle: Text(

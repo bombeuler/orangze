@@ -33,6 +33,7 @@ class ProfileScreen extends StatelessWidget {
                   : null;
               return Card(
                 child: ListTile(
+                  key: const ValueKey('identity_switcher'),
                   contentPadding: const EdgeInsets.all(16),
                   leading: ProfileAvatar(
                     identity: identity ?? 'O',

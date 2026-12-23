@@ -150,6 +150,8 @@ class _ItemMultiSelectPickerScreenState
                             value: selected,
                             secondary: ItemThumbnail(
                               imagePath: _primaryImages[item.id]?.filePath,
+                              label: item.name,
+                              colorSeed: item.categoryId ?? item.name,
                             ),
                             title: Text(item.name),
                             subtitle: Text(

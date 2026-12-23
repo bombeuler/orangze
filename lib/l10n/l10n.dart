@@ -277,6 +277,12 @@ class AppLocalizations {
       'moreOptions': 'More options',
       'cameraOrLibraryUnavailable': 'Unable to use the camera or photo library',
       'spaceSummary': '{locations} locations · {items} items',
+      'outOfStock': 'Out of stock',
+      'quickFilterFrequent': 'Frequent',
+      'quickFilterExpiringSoon': 'Expiring',
+      'quickFilterExpired': 'Expired',
+      'quickFilterOutOfStock': 'Out of stock',
+      'quickFilterNoPhoto': 'No photo',
     },
     'zh': {
       'appTitle': 'Orangze',
@@ -531,6 +537,12 @@ class AppLocalizations {
       'moreOptions': '更多选项',
       'cameraOrLibraryUnavailable': '无法使用相机或照片图库',
       'spaceSummary': '{locations} 个位置 · {items} 件物品',
+      'outOfStock': '缺货',
+      'quickFilterFrequent': '常用',
+      'quickFilterExpiringSoon': '临期',
+      'quickFilterExpired': '已过期',
+      'quickFilterOutOfStock': '缺货',
+      'quickFilterNoPhoto': '无图',
     },
   };
 
@@ -831,6 +843,12 @@ class AppLocalizations {
       _get('deleteItemsTitle').replaceAll('{count}', count.toString());
 
   String get deleteItemsMessage => _get('deleteItemsMessage');
+  String get outOfStock => _get('outOfStock');
+  String get quickFilterFrequent => _get('quickFilterFrequent');
+  String get quickFilterExpiringSoon => _get('quickFilterExpiringSoon');
+  String get quickFilterExpired => _get('quickFilterExpired');
+  String get quickFilterOutOfStock => _get('quickFilterOutOfStock');
+  String get quickFilterNoPhoto => _get('quickFilterNoPhoto');
 }
 
 class _AppLocalizationsDelegate

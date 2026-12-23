@@ -18,19 +18,39 @@ import '../../../bloc/tag/tag_bloc.dart';
 import '../../../bloc/tag/tag_state.dart';
 import '../../../data/models/category.dart';
 import '../../../data/models/item.dart';
+import '../../../data/models/item_image.dart';
 import '../../../data/models/location.dart';
 import '../../../data/models/space.dart';
 import '../../../data/models/tag.dart';
 import '../../../data/repositories/item_image_repository.dart';
 import '../../../data/services/search_service.dart';
+import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/item_thumbnail.dart';
 import '../../home/screens/widgets/item_card.dart';
 
+enum ItemQuickFilter { frequent, expiringSoon, expired, outOfStock, noPhoto }
+
+ItemQuickFilter? parseItemQuickFilter(String? value) => switch (value) {
+  'frequent' => ItemQuickFilter.frequent,
+  'expiringSoon' => ItemQuickFilter.expiringSoon,
+  'expired' => ItemQuickFilter.expired,
+  'outOfStock' => ItemQuickFilter.outOfStock,
+  'noPhoto' => ItemQuickFilter.noPhoto,
+  _ => null,
+};
+
 class ItemsListScreen extends StatefulWidget {
-  const ItemsListScreen({super.key});
+  const ItemsListScreen({
+    super.key,
+    this.initialQuickFilter,
+    this.autoFocusSearch = false,
+  });
+
+  final ItemQuickFilter? initialQuickFilter;
+  final bool autoFocusSearch;
 
   @override
   State<ItemsListScreen> createState() => _ItemsListScreenState();
@@ -38,6 +58,7 @@ class ItemsListScreen extends StatefulWidget {
 
 class _ItemsListScreenState extends State<ItemsListScreen> {
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
   final _selectedIds = <String>{};
   String _searchQuery = '';
   bool _selectionMode = false;
@@ -45,11 +66,38 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
   String? _locationFilterId;
   String? _categoryFilterId;
   String? _tagFilterId;
+  ItemQuickFilter? _quickFilter;
   _ItemSort _sort = _ItemSort.updated;
+
+  @override
+  void initState() {
+    super.initState();
+    _quickFilter = widget.initialQuickFilter;
+    if (widget.autoFocusSearch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocusNode.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ItemsListScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialQuickFilter != oldWidget.initialQuickFilter &&
+        widget.initialQuickFilter != null) {
+      _quickFilter = widget.initialQuickFilter;
+    }
+    if (widget.autoFocusSearch && !oldWidget.autoFocusSearch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocusNode.requestFocus();
+      });
+    }
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -91,6 +139,8 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
             body: Column(
               children: [
                 _buildSearch(context, l10n, gridView),
+                if (_searchQuery.trim().isEmpty)
+                  _buildQuickFilters(context, l10n),
                 if (_selectionMode) _buildSelectionBar(context, l10n),
                 Expanded(
                   child: BlocBuilder<ItemBloc, ItemState>(
@@ -144,32 +194,61 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                               : null,
                         );
                       }
-                      return BlocBuilder<LocationBloc, LocationState>(
-                        builder: (context, locationState) {
-                          final locations = locationState is LocationsLoaded
-                              ? locationState.locations
-                              : <Location>[];
-                          return BlocBuilder<CategoryBloc, CategoryState>(
-                            builder: (context, categoryState) {
-                              final categories =
-                                  categoryState is CategoriesLoaded
-                                  ? categoryState.categories
-                                  : <Category>[];
-                              items = _filterAndSort(
-                                items,
-                                locations,
-                                categories,
-                              );
-                              _selectedIds.removeWhere(
-                                (id) => !items.any((item) => item.id == id),
-                              );
-                              return _buildItems(
-                                context,
-                                l10n,
-                                items,
-                                locations,
-                                categories,
-                                gridView,
+                      return BlocBuilder<SpaceBloc, SpaceState>(
+                        builder: (context, spaceState) {
+                          final spaces = spaceState is SpacesLoaded
+                              ? spaceState.spaces
+                              : <Space>[];
+                          return BlocBuilder<LocationBloc, LocationState>(
+                            builder: (context, locationState) {
+                              final locations = locationState is LocationsLoaded
+                                  ? locationState.locations
+                                  : <Location>[];
+                              return BlocBuilder<CategoryBloc, CategoryState>(
+                                builder: (context, categoryState) {
+                                  final categories =
+                                      categoryState is CategoriesLoaded
+                                      ? categoryState.categories
+                                      : <Category>[];
+                                  final imagesByItem = context
+                                      .read<ItemImageRepository>()
+                                      .groupByItemId();
+                                  final filteredItems = _filterAndSort(
+                                    items,
+                                    locations,
+                                    categories,
+                                    imagesByItem,
+                                  );
+                                  _selectedIds.removeWhere(
+                                    (id) => !filteredItems.any(
+                                      (item) => item.id == id,
+                                    ),
+                                  );
+                                  if (filteredItems.isEmpty &&
+                                      _hasActiveFilters) {
+                                    return EmptyState(
+                                      icon: Icons.filter_list_off,
+                                      message: l10n.noMatchingItems,
+                                      actionLabel: l10n.clearFilters,
+                                      onAction: () => setState(() {
+                                        _locationFilterId = null;
+                                        _categoryFilterId = null;
+                                        _tagFilterId = null;
+                                        _quickFilter = null;
+                                      }),
+                                    );
+                                  }
+                                  return _buildItems(
+                                    context,
+                                    l10n,
+                                    filteredItems,
+                                    spaces,
+                                    locations,
+                                    categories,
+                                    imagesByItem,
+                                    gridView,
+                                  );
+                                },
                               );
                             },
                           );
@@ -204,6 +283,7 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     child: TextField(
       key: const ValueKey('item_search_field'),
       controller: _searchController,
+      focusNode: _searchFocusNode,
       decoration: InputDecoration(
         hintText: l10n.searchItemsHint,
         prefixIcon: const Icon(Icons.search),
@@ -250,6 +330,64 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     ),
   );
 
+  bool get _hasActiveFilters =>
+      _locationFilterId != null ||
+      _categoryFilterId != null ||
+      _tagFilterId != null ||
+      _quickFilter != null;
+
+  Widget _buildQuickFilters(BuildContext context, AppLocalizations l10n) {
+    final options = <(ItemQuickFilter, String, IconData)>[
+      (
+        ItemQuickFilter.frequent,
+        l10n.quickFilterFrequent,
+        Icons.star_outline_rounded,
+      ),
+      (
+        ItemQuickFilter.expiringSoon,
+        l10n.quickFilterExpiringSoon,
+        Icons.schedule,
+      ),
+      (ItemQuickFilter.expired, l10n.quickFilterExpired, Icons.error_outline),
+      (
+        ItemQuickFilter.outOfStock,
+        l10n.quickFilterOutOfStock,
+        Icons.remove_shopping_cart_outlined,
+      ),
+      (
+        ItemQuickFilter.noPhoto,
+        l10n.quickFilterNoPhoto,
+        Icons.hide_image_outlined,
+      ),
+    ];
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        itemCount: options.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, index) {
+          final (filter, label, icon) = options[index];
+          final selected = _quickFilter == filter;
+          return FilterChip(
+            key: ValueKey('quick_filter_${filter.name}'),
+            avatar: Icon(icon, size: 16),
+            label: Text(label),
+            selected: selected,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            onSelected: (enabled) => setState(() {
+              _quickFilter = enabled ? filter : null;
+              _selectionMode = false;
+              _selectedIds.clear();
+            }),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildSelectionBar(BuildContext context, AppLocalizations l10n) =>
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -287,11 +425,15 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     BuildContext context,
     AppLocalizations l10n,
     List<Item> items,
+    List<Space> spaces,
     List<Location> locations,
     List<Category> categories,
+    Map<String, List<ItemImage>> imagesByItem,
     bool gridView,
   ) {
-    final imagesByItem = context.read<ItemImageRepository>().groupByItemId();
+    final spacesById = {for (final space in spaces) space.id: space};
+    final locationsById = {for (final loc in locations) loc.id: loc};
+    final categoriesById = {for (final cat in categories) cat.id: cat};
     return Column(
       children: [
         Padding(
@@ -328,23 +470,24 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                     childAspectRatio: .72,
                   ),
                   itemCount: items.length,
-                  itemBuilder: (_, index) => _ItemGridTile(
-                    item: items[index],
-                    imagePath:
-                        imagesByItem[items[index].id]?.firstOrNull?.filePath,
-                    locationPath: _locationPath(
-                      items[index].locationId,
-                      locations,
-                    ),
-                    categoryLabel: _categoryLabel(
-                      items[index].categoryId,
-                      categories,
-                    ),
-                    selected: _selectedIds.contains(items[index].id),
-                    selectionMode: _selectionMode,
-                    onTap: () => _tapItem(items[index].id),
-                    onLongPress: () => _selectItem(items[index].id),
-                  ),
+                  itemBuilder: (_, index) {
+                    final item = items[index];
+                    final itemImages = imagesByItem[item.id];
+                    return _ItemGridTile(
+                      item: item,
+                      imagePath: itemImages?.firstOrNull?.filePath,
+                      locationPath: _fullLocationPath(
+                        item.locationId,
+                        locationsById,
+                        spacesById,
+                      ),
+                      categoryLabel: categoriesById[item.categoryId]?.name,
+                      selected: _selectedIds.contains(item.id),
+                      selectionMode: _selectionMode,
+                      onTap: () => _tapItem(item.id),
+                      onLongPress: () => _selectItem(item.id),
+                    );
+                  },
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
@@ -357,11 +500,12 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                       quantity: item.quantity,
                       isFrequent: item.isFrequent,
                       expiryDate: item.expiryDate,
-                      locationPath: _locationPath(item.locationId, locations),
-                      categoryLabel: _categoryLabel(
-                        item.categoryId,
-                        categories,
+                      locationPath: _fullLocationPath(
+                        item.locationId,
+                        locationsById,
+                        spacesById,
                       ),
+                      categoryLabel: categoriesById[item.categoryId]?.name,
                       images: imagesByItem[item.id] ?? const [],
                       selected: _selectedIds.contains(item.id),
                       selectionMode: _selectionMode,
@@ -381,6 +525,7 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     List<Item> items,
     List<Location> locations,
     List<Category> categories,
+    Map<String, List<ItemImage>> imagesByItem,
   ) {
     final categoryIds = _categoryFilterId == null
         ? null
@@ -391,10 +536,25 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
             (value) => value.parentId,
           );
     final result = items.where((item) {
-      return (_locationFilterId == null ||
-              item.locationId == _locationFilterId) &&
-          (categoryIds == null || categoryIds.contains(item.categoryId)) &&
-          (_tagFilterId == null || item.tags.contains(_tagFilterId));
+      if (_locationFilterId != null && item.locationId != _locationFilterId) {
+        return false;
+      }
+      if (categoryIds != null && !categoryIds.contains(item.categoryId)) {
+        return false;
+      }
+      if (_tagFilterId != null && !item.tags.contains(_tagFilterId)) {
+        return false;
+      }
+      return switch (_quickFilter) {
+        null => true,
+        ItemQuickFilter.frequent => item.isFrequent,
+        ItemQuickFilter.expiringSoon =>
+          item.expiryDate != null && item.expiryDate!.isExpiringSoon,
+        ItemQuickFilter.expired =>
+          item.expiryDate != null && item.expiryDate!.isExpired,
+        ItemQuickFilter.outOfStock => item.quantity <= 0,
+        ItemQuickFilter.noPhoto => imagesByItem[item.id]?.isNotEmpty != true,
+      };
     }).toList();
     switch (_sort) {
       case _ItemSort.name:
@@ -532,14 +692,15 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     }
   }
 
-  String? _locationPath(String id, List<Location> locations) {
-    return locations.where((location) => location.id == id).firstOrNull?.name;
-  }
-
-  String? _categoryLabel(String? id, List<Category> categories) {
-    if (id == null) return null;
-    final byId = {for (final category in categories) category.id: category};
-    return byId[id]?.name;
+  String? _fullLocationPath(
+    String id,
+    Map<String, Location> locationsById,
+    Map<String, Space> spacesById,
+  ) {
+    final loc = locationsById[id];
+    if (loc == null) return null;
+    final space = spacesById[loc.spaceId];
+    return space == null ? loc.name : '${space.name} > ${loc.name}';
   }
 
   String _moveDestinationPath(
@@ -550,8 +711,7 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     final space = spaces
         .where((value) => value.id == location.spaceId)
         .firstOrNull;
-    final path = _locationPath(location.id, locations) ?? location.name;
-    return space == null ? path : '${space.name} > $path';
+    return space == null ? location.name : '${space.name} > ${location.name}';
   }
 }
 
@@ -622,9 +782,14 @@ class _ItemGridTile extends StatelessWidget {
                 builder: (context, constraints) => Stack(
                   children: [
                     Center(
-                      child: ItemThumbnail(
-                        imagePath: imagePath,
-                        size: constraints.maxWidth,
+                      child: Opacity(
+                        opacity: item.quantity <= 0 ? 0.6 : 1,
+                        child: ItemThumbnail(
+                          imagePath: imagePath,
+                          size: constraints.maxWidth,
+                          label: item.name,
+                          colorSeed: categoryLabel ?? item.name,
+                        ),
                       ),
                     ),
                     if (selectionMode)
@@ -653,8 +818,15 @@ class _ItemGridTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '×${item.quantity}',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  item.quantity <= 0
+                      ? AppLocalizations.of(context).outOfStock
+                      : '×${item.quantity}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: item.quantity <= 0
+                        ? Theme.of(context).colorScheme.error
+                        : null,
+                    fontWeight: item.quantity <= 0 ? FontWeight.w600 : null,
+                  ),
                 ),
               ],
             ),
