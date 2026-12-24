@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Orangze
+Name[zh_CN]=Orangze 收纳助手
+GenericName=Inventory Organizer
+GenericName[zh_CN]=个人物品收纳与定位助手
+Comment=Offline personal inventory and daily packing organizer
+Comment[zh_CN]=纯本地离线的个人物品收纳与定位助手
+Exec=orangze %U
+Icon=dev.bombeuler.orangze
+Terminal=false
+Categories=Utility;
+StartupWMClass=dev.bombeuler.orangze

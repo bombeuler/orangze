@@ -1,0 +1,62 @@
+name: "orangze"
+arch: "amd64"
+platform: "linux"
+version: "${VERSION}"
+release: "1"
+section: "utils"
+priority: "optional"
+maintainer: "Bombeuler"
+description: |
+  Personal offline inventory and daily packing organizer
+  Manage spaces, locations, items, expiry dates, and daily packing checklists
+  locally with .orangze backup/restore.
+homepage: "${HOMEPAGE}"
+license: "GPL-3.0-only"
+
+contents:
+  - src: "build/linux/x64/release/bundle/orangze"
+    dst: "/usr/lib/orangze/orangze"
+    file_info:
+      mode: 0755
+  - src: "build/linux/x64/release/bundle/lib"
+    dst: "/usr/lib/orangze/lib"
+    type: tree
+  - src: "build/linux/x64/release/bundle/data"
+    dst: "/usr/lib/orangze/data"
+    type: tree
+  - src: "/usr/lib/orangze/orangze"
+    dst: "/usr/bin/orangze"
+    type: symlink
+  - src: "packaging/linux/dev.bombeuler.orangze.desktop"
+    dst: "/usr/share/applications/dev.bombeuler.orangze.desktop"
+    file_info:
+      mode: 0644
+  - src: "packaging/linux/dev.bombeuler.orangze.png"
+    dst: "/usr/share/icons/hicolor/512x512/apps/dev.bombeuler.orangze.png"
+    file_info:
+      mode: 0644
+  - src: "LICENSE"
+    dst: "/usr/share/licenses/orangze/LICENSE"
+    file_info:
+      mode: 0644
+
+overrides:
+  deb:
+    depends:
+      - libgtk-3-0
+      - libepoxy0
+    recommends:
+      - zenity
+  rpm:
+    depends:
+      - gtk3
+      - libepoxy
+    recommends:
+      - zenity
+  archlinux:
+    depends:
+      - gtk3
+      - libepoxy
+    recommends:
+      - "zenity: GTK file dialog for backup export/import"
+      - "kdialog: KDE file dialog for backup export/import"

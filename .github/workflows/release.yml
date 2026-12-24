@@ -1,0 +1,245 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional version override (defaults to pubspec.yaml version)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Analyze & Unit Tests
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Resolve release version
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="$(awk '/^version:/{print $2}' pubspec.yaml | cut -d+ -f1)"
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved version: ${VERSION}"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run unit & widget tests
+        run: flutter test --concurrency=1
+
+  build-linux:
+    name: Build Linux (Arch / deb / rpm / AppImage)
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+      HOMEPAGE: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build & packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            desktop-file-utils file zstd
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Validate desktop entry
+        run: desktop-file-validate packaging/linux/dev.bombeuler.orangze.desktop
+
+      - name: Build Linux release bundle
+        run: |
+          flutter pub get
+          flutter build linux --release
+
+      - name: Package portable tar.gz
+        run: |
+          mkdir -p release-out
+          tar -czf "release-out/Orangze-${VERSION}-linux-x86_64.tar.gz" \
+            --transform='s,^\.,orangze,' \
+            -C build/linux/x64/release/bundle .
+
+      - name: Install nFPM and build Arch / deb / rpm packages
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          NFPM_BIN="$(go env GOPATH)/bin/nfpm"
+          "${NFPM_BIN}" package --config packaging/linux/nfpm.yaml --packager archlinux \
+            --target "release-out/Orangze-${VERSION}-linux-x86_64.pkg.tar.zst"
+          "${NFPM_BIN}" package --config packaging/linux/nfpm.yaml --packager deb \
+            --target "release-out/Orangze-${VERSION}-linux-x86_64.deb"
+          "${NFPM_BIN}" package --config packaging/linux/nfpm.yaml --packager rpm \
+            --target "release-out/Orangze-${VERSION}-linux-x86_64.rpm"
+
+      - name: Build AppImage
+        run: |
+          curl -fsSL -o /tmp/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool packaging/linux/build_appimage.sh
+          APPIMAGETOOL=/tmp/appimagetool packaging/linux/build_appimage.sh \
+            "${VERSION}" "release-out/Orangze-${VERSION}-linux-x86_64.AppImage"
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: release-out/*
+
+  build-windows:
+    name: Build Windows (x64 zip)
+    needs: test
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Build Windows release bundle
+        run: |
+          flutter pub get
+          flutter build windows --release
+
+      - name: Package Windows portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging\Orangze, release-out | Out-Null
+          Copy-Item -Recurse -Force build\windows\x64\runner\Release\* staging\Orangze\
+          Compress-Archive -Path staging\Orangze -DestinationPath "release-out\Orangze-$env:VERSION-windows-x64.zip" -Force
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release-out/*
+
+  build-android:
+    name: Build Android (arm64-v8a & universal APK)
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing secrets
+        id: signing
+        shell: bash
+        run: |
+          if [[ -n "${KEYSTORE_B64}" && -n "${KEYSTORE_PASS}" && -n "${KEY_PASS}" && -n "${KEY_ALIAS}" ]]; then
+            echo "enabled=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "enabled=false" >> "${GITHUB_OUTPUT}"
+            echo "Android signing secrets not configured; skipping CI Android release build."
+          fi
+
+      - name: Set up JDK 17
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        if: steps.signing.outputs.enabled == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Decode Android keystore
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          printf '%s' "${KEYSTORE_B64}" | base64 --decode > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=${KEYSTORE_PASS}
+          keyPassword=${KEY_PASS}
+          keyAlias=${KEY_ALIAS}
+          storeFile=../upload-keystore.jks
+          EOF
+
+      - name: Build signed Android APKs
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          flutter pub get
+          mkdir -p release-out
+          flutter build apk --release --split-per-abi --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            "release-out/Orangze-${VERSION}-android-arm64-v8a.apk"
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "release-out/Orangze-${VERSION}-android-universal.apk"
+
+      - name: Clean up signing files
+        if: always()
+        shell: bash
+        run: rm -f android/upload-keystore.jks android/key.properties
+
+      - name: Upload Android release artifacts
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release-out/*
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, build-linux, build-windows, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        working-directory: dist-release
+        run: |
+          sha256sum Orangze-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist-release/*

@@ -1,0 +1,40 @@
+# Maintainer: Bombeuler
+# Arch Linux PKGBUILD for installing a prebuilt Orangze release tarball.
+# Usage (after updating pkgver/url/sha256sums):
+#   updpkgsums && makepkg -si
+
+pkgname=orangze-bin
+pkgver=1.2.1
+pkgrel=1
+pkgdesc="Offline personal inventory and daily packing organizer"
+arch=('x86_64')
+url="https://github.com/OWNER/orangze"
+license=('GPL-3.0-only')
+depends=('gtk3' 'libepoxy')
+optdepends=(
+  'zenity: GTK file dialog for backup export/import'
+  'kdialog: KDE file dialog for backup export/import'
+)
+provides=('orangze')
+conflicts=('orangze')
+options=('!strip')
+source=(
+  "${pkgname}-${pkgver}.tar.gz::${url}/releases/download/v${pkgver}/Orangze-${pkgver}-linux-x86_64.tar.gz"
+  "dev.bombeuler.orangze.desktop"
+  "dev.bombeuler.orangze.png"
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -dm755 "${pkgdir}/usr/lib/orangze"
+  cp -a "${srcdir}/orangze/." "${pkgdir}/usr/lib/orangze/"
+  chmod 755 "${pkgdir}/usr/lib/orangze/orangze"
+
+  install -dm755 "${pkgdir}/usr/bin"
+  ln -s "/usr/lib/orangze/orangze" "${pkgdir}/usr/bin/orangze"
+
+  install -Dm644 "${srcdir}/dev.bombeuler.orangze.desktop" \
+    "${pkgdir}/usr/share/applications/dev.bombeuler.orangze.desktop"
+  install -Dm644 "${srcdir}/dev.bombeuler.orangze.png" \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/dev.bombeuler.orangze.png"
+}
