@@ -36,7 +36,9 @@
   - **Debian / Ubuntu / Mint**：`sudo apt install ./Orangze-<version>-linux-x86_64.deb`；
   - **Fedora / RHEL / openSUSE**：`sudo dnf install ./Orangze-<version>-linux-x86_64.rpm`；
   - **通用免安装**：下载 `.AppImage` 赋予执行权限 `chmod +x Orangze-<version>-linux-x86_64.AppImage` 后直接运行（或下载 `.tar.gz` 解压运行）。
-- **Windows（x64）**：下载 `Orangze-<version>-windows-x64.zip` 解压后运行 `orangze.exe`。
+- **Windows（x64）**：
+  - 安装版：下载 `Orangze-<version>-windows-x64.msi` 双击安装（自动创建开始菜单快捷方式并支持覆盖升级）；
+  - 便携版：下载 `Orangze-<version>-windows-x64.zip` 解压后运行 `orangze.exe`。
 
 ## 技术栈
 
@@ -84,7 +86,7 @@ flutter build apk --release
 
 ### 自动多端发版（GitHub Actions）
 
-仓库内置了仅在推送 `v*` tag（或手动触发）时运行的 [.github/workflows/release.yml](.github/workflows/release.yml)，会自动跑完单元测试并打包发布 Linux（Arch `.pkg.tar.zst` / `.deb` / `.rpm` / `.AppImage` / `.tar.gz`）和 Windows（`.zip`）到 GitHub Releases。
+仓库内置了仅在推送 `v*` tag（或手动触发）时运行的 [.github/workflows/release.yml](.github/workflows/release.yml)，会自动跑完单元测试并打包发布 Linux（Arch `.pkg.tar.zst` / `.deb` / `.rpm` / `.AppImage` / `.tar.gz`）和 Windows（`.msi` 安装包 + `.zip` 便携包）到 GitHub Releases。
 
 如需同时在 CI 中自动签名构建 Android APK，请在 GitHub 仓库 `Settings -> Secrets and variables -> Actions` 中配置以下 4 个可选 Secret（未配置时自动跳过 Android 构建，不影响桌面端发版）：
 

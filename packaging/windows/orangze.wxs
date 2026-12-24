@@ -1,0 +1,47 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="Orangze"
+      Manufacturer="Bombeuler"
+      Version="$(var.Version)"
+      UpgradeCode="8c4a6b2d-7e91-4f3b-9a1e-5d2f8c7e4a01"
+      Scope="perMachine">
+    <MajorUpgrade
+        DowngradeErrorMessage="A newer version of Orangze is already installed."
+        AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="OrangzeIcon.exe" SourceFile="windows\runner\resources\app_icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="OrangzeIcon.exe" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Orangze" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="MainFeature" Title="Orangze" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="AppFiles">
+      <Files Directory="INSTALLFOLDER" Include="$(var.SourceDir)\**">
+        <Exclude Files="$(var.SourceDir)\orangze.exe" />
+      </Files>
+
+      <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="3a7c9e51-2b4d-48f0-b6e2-91c4f0a8d3e7">
+        <File Id="OrangzeExe" Source="$(var.SourceDir)\orangze.exe" KeyPath="yes">
+          <Shortcut
+              Id="StartMenuShortcut"
+              Name="Orangze"
+              Description="Offline personal inventory and daily packing organizer"
+              Directory="ProgramMenuFolder"
+              WorkingDirectory="INSTALLFOLDER"
+              Icon="OrangzeIcon.exe"
+              Advertise="yes" />
+        </File>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>
