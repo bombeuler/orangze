@@ -144,11 +144,18 @@ jobs:
         shell: pwsh
         run: |
           dotnet tool install --global wix --version 5.*
-          wix build -arch x64 `
+          $sourceDir = (Resolve-Path "build\windows\x64\runner\Release").Path
+          $msiPath = "release-out\Orangze-$env:VERSION-windows-x64.msi"
+          wix build -arch x64 -pdbtype none `
             -d Version="$env:VERSION" `
-            -d SourceDir="build\windows\x64\runner\Release" `
-            -o "release-out\Orangze-$env:VERSION-windows-x64.msi" `
+            -d SourceDir="$sourceDir" `
+            -o "$msiPath" `
             packaging\windows\orangze.wxs
+          $size = (Get-Item "$msiPath").Length
+          Write-Host "Built MSI: $msiPath ($size bytes)"
+          if ($size -lt 5MB) {
+            throw "MSI size ($size bytes) is unexpectedly small; harvesting may have failed."
+          }
 
       - name: Upload Windows release artifacts
         uses: actions/upload-artifact@v4
