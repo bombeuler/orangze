@@ -1,10 +1,15 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:path/path.dart' as p;
 
 import 'app.dart';
 import 'core/constants/hive_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/id_generator.dart';
+import 'core/utils/storage_paths.dart';
 import 'data/models/space.dart';
 import 'data/models/location.dart';
 import 'data/models/item.dart';
@@ -29,7 +34,13 @@ Future<void> main() async {
 }
 
 Future<void> initializeAppData() async {
-  await Hive.initFlutter();
+  Directory? storageDir;
+  if (kIsWeb) {
+    await Hive.initFlutter();
+  } else {
+    storageDir = await prepareAppStorageDirectory();
+    Hive.init(storageDir.path);
+  }
 
   Hive.registerAdapter(SpaceAdapter());
   Hive.registerAdapter(LocationAdapter());
@@ -53,11 +64,92 @@ Future<void> initializeAppData() async {
   await Hive.openBox<Category>(kCategoriesBox);
   await Hive.openBox<DailySuitePlan>(kDailySuitePlansBox);
 
+  if (storageDir != null && isDesktopPlatform) {
+    await _migrateLegacyDesktopImagePaths(storageDir);
+  }
   await _flattenLocationHierarchy();
   await _ensureDefaultSpace();
   await _migrateItemIdentities();
   await _migrateSuiteIdentities();
   await _migrateDailyBags();
+}
+
+Future<void> _migrateLegacyDesktopImagePaths(Directory storageDir) async {
+  final legacyImageDirPath = p.join(storageDir.parent.path, kImageDirName);
+  final newImageDirPath = p.join(storageDir.path, kImageDirName);
+
+  final imageBox = Hive.box<ItemImage>(kItemImagesBox);
+  final updatedImages = <String, ItemImage>{};
+  for (final image in imageBox.values) {
+    final rewritten = rewriteLegacyDesktopImagePath(
+      image.filePath,
+      legacyImageDirPath: legacyImageDirPath,
+      newImageDirPath: newImageDirPath,
+    );
+    if (rewritten != null && rewritten != image.filePath) {
+      image.filePath = rewritten;
+      updatedImages[image.id] = image;
+    }
+  }
+  if (updatedImages.isNotEmpty) {
+    await imageBox.putAll(updatedImages);
+  }
+
+  final spaceBox = Hive.box<Space>(kSpacesBox);
+  final updatedSpaces = <String, Space>{};
+  for (final space in spaceBox.values) {
+    final rewritten = rewriteLegacyDesktopImagePath(
+      space.photoPath,
+      legacyImageDirPath: legacyImageDirPath,
+      newImageDirPath: newImageDirPath,
+    );
+    if (rewritten != space.photoPath) {
+      space.photoPath = rewritten;
+      updatedSpaces[space.id] = space;
+    }
+  }
+  if (updatedSpaces.isNotEmpty) {
+    await spaceBox.putAll(updatedSpaces);
+  }
+
+  final locationBox = Hive.box<Location>(kLocationsBox);
+  final updatedLocations = <String, Location>{};
+  for (final location in locationBox.values) {
+    final rewritten = rewriteLegacyDesktopImagePath(
+      location.photoPath,
+      legacyImageDirPath: legacyImageDirPath,
+      newImageDirPath: newImageDirPath,
+    );
+    if (rewritten != location.photoPath) {
+      location.photoPath = rewritten;
+      updatedLocations[location.id] = location;
+    }
+  }
+  if (updatedLocations.isNotEmpty) {
+    await locationBox.putAll(updatedLocations);
+  }
+
+  final settingsRepo = SettingsRepository();
+  final settings = settingsRepo.get();
+  if (settings != null) {
+    var avatarsChanged = false;
+    final migratedAvatars = <String?>[];
+    for (final avatarPath in settings.identityAvatars) {
+      final rewritten = rewriteLegacyDesktopImagePath(
+        avatarPath,
+        legacyImageDirPath: legacyImageDirPath,
+        newImageDirPath: newImageDirPath,
+      );
+      if (rewritten != avatarPath) {
+        avatarsChanged = true;
+      }
+      migratedAvatars.add(rewritten);
+    }
+    if (avatarsChanged) {
+      settings.identityAvatars = migratedAvatars;
+      await settingsRepo.save(settings);
+    }
+  }
 }
 
 /// Retains every legacy location while removing the obsolete parent relation.

@@ -1,9 +1,12 @@
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:saver_gallery/saver_gallery.dart';
+
+import '../../../core/utils/storage_paths.dart';
 
 import '../../../bloc/item/item_bloc.dart';
 import '../../../bloc/item/item_event.dart';
@@ -1018,6 +1021,18 @@ class _ItemPhotoGallery extends StatelessWidget {
   Future<void> _saveToGallery(BuildContext context, String imagePath) async {
     final l10n = AppLocalizations.of(context);
     try {
+      if (isDesktopPlatform) {
+        final bytes = await File(imagePath).readAsBytes();
+        final savedUri = await FilePicker.saveFile(
+          fileName: p.basename(imagePath),
+          bytes: bytes,
+        );
+        if (!context.mounted || savedUri == null) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.photoSavedToGallery)),
+        );
+        return;
+      }
       final result = await SaverGallery.saveFile(
         filePath: imagePath,
         fileName: p.basename(imagePath),

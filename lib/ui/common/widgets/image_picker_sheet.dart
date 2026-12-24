@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/storage_paths.dart';
 import '../../../l10n/l10n.dart';
 
 Future<void> showImagePickerSheet(
   BuildContext context, {
   required VoidCallback onCamera,
   required VoidCallback onGallery,
-  bool showCamera = true,
+  bool? showCamera,
 }) {
+  final allowCamera = showCamera ?? !isDesktopPlatform;
   return showModalBottomSheet(
     context: context,
     builder: (ctx) => SafeArea(
@@ -16,7 +18,7 @@ Future<void> showImagePickerSheet(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showCamera)
+            if (allowCamera)
               ListTile(
                 leading: const Icon(Icons.camera_alt),
                 title: Text(AppLocalizations.of(context).takePhoto),

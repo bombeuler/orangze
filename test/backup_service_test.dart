@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:orangze/core/constants/hive_constants.dart';
+import 'package:orangze/core/utils/image_utils.dart';
 import 'package:orangze/data/models/app_settings.dart';
 import 'package:orangze/data/models/category.dart';
 import 'package:orangze/data/models/item.dart';
@@ -348,7 +349,7 @@ void main() {
   test(
     'removes orphaned images after a successful replacement import',
     () async {
-      final imageDirectory = Directory('${tempDirectory.path}/orangze_images');
+      final imageDirectory = Directory(await getImageDirectoryPath());
       await imageDirectory.create(recursive: true);
       final orphan = File('${imageDirectory.path}/orphan.jpg');
       await orphan.writeAsBytes([9]);
@@ -509,7 +510,7 @@ void main() {
   });
 
   test('restores overwritten image bytes when image recovery fails', () async {
-    final imageDirectory = Directory('${tempDirectory.path}/orangze_images');
+    final imageDirectory = Directory(await getImageDirectoryPath());
     await imageDirectory.create(recursive: true);
     final target = File('${imageDirectory.path}/item_image_image.jpg');
     await target.writeAsBytes([9]);

@@ -1,11 +1,11 @@
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../constants/hive_constants.dart';
 import 'id_generator.dart';
+import 'storage_paths.dart';
 
 Future<String> getImageDirectoryPath() async {
-  final appDir = await getApplicationDocumentsDirectory();
+  final appDir = await resolveAppStorageDirectory();
   final imageDir = Directory(p.join(appDir.path, kImageDirName));
   if (!await imageDir.exists()) {
     await imageDir.create(recursive: true);
