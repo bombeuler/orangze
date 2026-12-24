@@ -1,126 +1,81 @@
 # Orangze
 
-个人物品收纳与定位应用。Flutter / Hive / flutter_bloc / go_router。
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Linux-3DDC84)](#本地运行与构建)
 
-## Core Structure
+**Orangze** 是一款纯本地、离线的个人物品收纳与定位助手，基于 **Flutter + Hive + flutter_bloc + go_router** 构建。帮助你按「空间 → 位置 → 物品」清晰记录每件东西放在哪、还剩多少、什么时候过期，以及每天出门要带什么。
 
-- `lib/app.dart`: 应用依赖注入、主题、本地化和路由。
-- `lib/data/models/`: Hive 持久化模型；已有 Hive field/type ID 不可重排或复用。
-- `lib/data/repositories/`: Hive 读写。
-- `lib/data/services/`: 跨仓库业务协调，例如批量物品操作、备份、身份迁移。
-- `lib/bloc/`: 状态管理和业务事件。
-- `lib/ui/`: 页面与共享组件。
-- `lib/l10n/l10n.dart`: 当前应用实际使用的中英文文案表。
+## 核心特性
 
-## Home Flow
+- **聚焦式首页仪表盘**：顶部直达全局搜索、自动折叠的「今日聚焦」（今日携带装包进度 + 临期/过期预警）、常用物品横滑条、空间卡片与一键 `+ 添加物品`。
+- **空间双视图浏览**：进入任意空间后支持在 **按分类** 与 **按位置** 之间一键切换，可视化网格卡片直接钻取到具体抽屉/收纳箱，且在该位置下新增物品自动预填当前位置。
+- **高效录入与库存管理**：
+  - 支持 **保存并继续** 连续录入同一位置/分类的多件物品，照片草稿自动隔离不串图；
+  - 支持将消耗品数量降至 `0`（自动进入「缺货」态），详情页内置 `- / +` 步进器、一键移动位置、快速设提醒、复制物品与加入今日携带。
+- **每日出门打包清单**：从套装库或物品库组合每日背包，提供实时装包进度条、逐项勾选打卡、一键 **复制昨日清单** 与 **重置勾选**，并以左滑 / 菜单移除防误删。
+- **高效检索与快捷筛选**：物品页内置「常用 / 临期 / 已过期 / 缺货 / 无图」快捷筛选，所有列表清晰展示完整 `空间 > 位置` 路径，无图物品自动生成柔和色块首字卡片。
+- **多身份与个性化**：支持多个独立身份（如个人 / 家人 / 办公）隔离物品与套装，每个身份可单独配置头像、8 套 Material 3 配色主题与列表/网格视图，支持中英文切换。
+- **纯本地离线 & 完整备份**：全部数据与照片保存在设备本地 Hive 数据库，不依赖云端账号；支持一键导出/导入包含数据与全部图片的 `.orangze` 压缩备份包（后台 Isolate 编解码 + 引用完整性校验与失败回滚）。
 
-`/spaces` 列出空间；`/spaces/:spaceId` 显示当前身份在该空间内的所有物品。分类是主筛选，地点通过筛选弹窗选择。地点管理位于 `/spaces/:spaceId/locations`。
+## 界面预览
 
-物品的空间归属由 `item.locationId -> location.spaceId` 推导。跨空间移动只更新 `locationId`；移动选择器必须显示完整的 `空间 > 地点路径`。
+| 首页仪表盘 | 空间 · 按位置视图 | 物品详情与快捷操作 | 每日出门打包清单 | 物品搜索与快捷筛选 |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home_dashboard.png" width="180" alt="首页仪表盘" /> | <img src="docs/screenshots/space_locations.png" width="180" alt="空间按位置视图" /> | <img src="docs/screenshots/item_detail.png" width="180" alt="物品详情" /> | <img src="docs/screenshots/daily_packing.png" width="180" alt="每日打包清单" /> | <img src="docs/screenshots/items_search.png" width="180" alt="物品快捷筛选" /> |
 
-## Testing
+## 技术栈
 
-Run these commands from the repository root. The project requires Flutter with
-Dart `3.11.1` or newer and Java 17 for Android builds.
+- **框架**：Flutter（Material 3，Dart `>= 3.11.1`）
+- **状态管理**：`flutter_bloc` / `bloc`
+- **本地存储**：`hive` / `hive_flutter`
+- **路由**：`go_router`
+- **文件与打包**：`file_picker`、`image_picker`、`archive`、`saver_gallery`
 
-### Required completion check
+## 本地运行与构建
 
-Every code change must be verified on an Android device or emulator before it
-is considered complete. Run the focused automated tests for the changed area,
-then launch the app with Flutter on the target device. Run the relevant
-integration test when the change affects a user flow.
+### 环境要求
 
-```sh
-flutter devices
-flutter run -d emulator-5554
-```
+- Flutter SDK（Dart `3.11.1` 及以上）
+- Android 构建需要 JDK 17 与 Android SDK
 
-Use the device ID printed by `flutter devices` when it is not `emulator-5554`.
-Do not report an Android UI change as verified from analysis or an APK build
-alone; the app must be launched through Flutter on the target device.
-
-### Fast checks
-
-These checks do not need an emulator and do not modify app data:
+### 开发运行
 
 ```sh
 flutter pub get
-flutter analyze
-flutter test test/category_repository_test.dart test/item_bloc_test.dart test/location_bloc_test.dart
-flutter build apk --debug
+
+# 正常启动
+flutter run
+
+# 使用内置演示数据启动（便于预览界面）
+flutter run -t lib/demo_seed.dart
 ```
 
-Run the complete unit and widget suite when changing shared code:
+### 运行测试
 
 ```sh
+flutter analyze
 flutter test --concurrency=1
 ```
 
-### Android UI flow
+### Android Release 打包
 
-Start an Android emulator, then confirm its device ID. The commands below use
-the project's usual emulator ID, `emulator-5554`; substitute the ID printed by
-`flutter devices` when necessary.
-
-```sh
-flutter devices
-flutter test integration_test/app_test.dart -d emulator-5554
-```
-
-`app_test.dart` is the primary end-to-end regression test. It creates a space,
-two flat locations, an item, an inline tag, and an inline category; it then
-checks item validation and the suite/profile entry points. Test names include a
-timestamp suffix, so repeated runs do not collide with earlier records.
-
-The test writes records to the emulator's Orangze app data. Test names include
-a timestamp suffix so repeated UI-flow runs do not collide with earlier
-records. Use a dedicated test emulator when a clean state is required.
-
-### Other Android integration tests
+1. 将 [android/key.properties.example](android/key.properties.example) 复制为 `android/key.properties` 并填入你自己的本地签名 keystore 信息（该文件已被 `.gitignore` 忽略，请勿提交）。
+2. 执行打包命令：
 
 ```sh
-# Adds reusable demonstration data without removing existing records.
-flutter test integration_test/seed_demo_data_test.dart -d emulator-5554
-
-# Temporarily replaces app data to test backup import/export, then restores a
-# baseline backup in a finally block. Do not interrupt this test.
-flutter test integration_test/backup_round_trip_test.dart -d emulator-5554
-```
-
-### Failure diagnosis
-
-Run one test at a time so its Flutter output remains readable. For an Android
-crash or platform failure, rerun the application with verbose Flutter logs:
-
-```sh
-flutter run -d emulator-5554 --verbose
-```
-
-If Gradle cannot resolve Android dependencies, retry after confirming network
-access and then run the same single test again. Build an APK only when an
-artifact is explicitly required:
-
-```sh
-flutter build apk --debug
-```
-
-## Release
-
-版本来自 `pubspec.yaml`。正式 Android 签名配置仅保存在本机 `android/key.properties`，不要提交。
-
-```sh
+# 通用包（包含全部 ABI）
 flutter build apk --release
-flutter build linux --release
+
+# 仅打现代 Android 手机常用的 arm64-v8a 瘦身包（体积约 21 MB）
+flutter build apk --release --split-per-abi --target-platform android-arm64
 ```
 
-发布产物放在被 Git 忽略的 `dist/orangze-<version+build>/`，目录和文件名必须包含 `pubspec.yaml` 的完整版本号（例如 `1.1.1+3`）：
+## 更多文档
 
-```text
-android/Orangze-<version+build>-android.apk
-linux/Orangze-<version+build>-linux-x64.tar.gz
-SHA256SUMS
-```
+- [CHANGELOG.md](CHANGELOG.md) — 版本更新记录
+- [CONTRIBUTING.md](CONTRIBUTING.md) — 代码结构、Hive 兼容规范与 Android 测试要求
 
-## Android Icon
+## 开源协议
 
-`dist/orangze_icon.png` is the only approved launcher-icon source. Do not use images from `Downloads`, generated files, or another temporary path. Android launcher resources must remain transparent legacy PNGs. When regenerating `android/app/src/main/res/mipmap-*/ic_launcher.png`, trim only fully transparent outer padding, then scale the visible artwork proportionally to 100% of each target canvas and center it. Do not distort, recolor, add a background, or use an adaptive icon.
+本项目采用 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 协议开源。你可以自由使用、学习和修改本软件，但任何修改或衍生版本在分发时也必须以 GPL-3.0 协议开源并保留原作者版权声明。
