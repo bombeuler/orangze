@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
+      msi_version: ${{ steps.meta.outputs.msi_version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v6
 
@@ -41,7 +43,14 @@ jobs:
             VERSION="$(awk '/^version:/{print $2}' pubspec.yaml | cut -d+ -f1)"
           fi
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
-          echo "Resolved version: ${VERSION}"
+          MSI_VERSION="${VERSION%%-*}"
+          echo "msi_version=${MSI_VERSION}" >> "${GITHUB_OUTPUT}"
+          if [[ "${VERSION}" == *-* ]]; then
+            echo "prerelease=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "prerelease=false" >> "${GITHUB_OUTPUT}"
+          fi
+          echo "Resolved version: ${VERSION} (MSI: ${MSI_VERSION})"
 
       - name: Install dependencies
         run: flutter pub get
@@ -119,6 +128,7 @@ jobs:
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.test.outputs.version }}
+      MSI_VERSION: ${{ needs.test.outputs.msi_version }}
     steps:
       - uses: actions/checkout@v6
 
@@ -147,7 +157,7 @@ jobs:
           $sourceDir = (Resolve-Path "build\windows\x64\runner\Release").Path
           $msiPath = "release-out\Orangze-$env:VERSION-windows-x64.msi"
           wix build -arch x64 -pdbtype none `
-            -d Version="$env:VERSION" `
+            -d Version="$env:MSI_VERSION" `
             -d SourceDir="$sourceDir" `
             -o "$msiPath" `
             packaging\windows\orangze.wxs
@@ -259,4 +269,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          prerelease: ${{ needs.test.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.test.outputs.prerelease == 'true' && 'false' || 'true' }}
           files: dist-release/*
