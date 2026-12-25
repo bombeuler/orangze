@@ -37,6 +37,7 @@ import '../../../../data/repositories/daily_suite_plan_repository.dart';
 import '../../../../data/repositories/item_image_repository.dart';
 import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/responsive_layout.dart';
 import '../../common/widgets/tag_chip.dart';
 
 class ItemDetailScreen extends StatelessWidget {
@@ -156,13 +157,65 @@ class ItemDetailScreen extends StatelessWidget {
                 ),
               ],
             ),
-            body: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _ItemPhotoGallery(itemId: item.id, itemName: item.name),
-                  const SizedBox(height: 20),
+            body: context.useSplitLayout
+                ? CenteredContentContainer(
+                    maxWidth: 1120,
+                    padding: const EdgeInsets.all(24),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          key: const ValueKey('item_detail_desktop_media_pane'),
+                          width: 380,
+                          child: _DesktopItemPhotoPane(
+                            itemId: item.id,
+                            itemName: item.name,
+                          ),
+                        ),
+                        const SizedBox(width: 28),
+                        Expanded(
+                          key: const ValueKey('item_detail_desktop_info_pane'),
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(bottom: 32),
+                            child: _buildDetailSections(context, item, l10n),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _ItemPhotoGallery(
+                          itemId: item.id,
+                          itemName: item.name,
+                        ),
+                        const SizedBox(height: 20),
+                        _buildDetailSections(context, item, l10n),
+                      ],
+                    ),
+                  ),
+          );
+        }
+
+        return Scaffold(
+          appBar: AppBar(),
+          body: const Center(child: CircularProgressIndicator()),
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailSections(
+    BuildContext context,
+    Item item,
+    AppLocalizations l10n,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -379,9 +432,12 @@ class ItemDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Text(item.note!),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Text(item.note!),
+                        ),
                       ),
                     ),
                   ],
@@ -541,17 +597,7 @@ class ItemDetailScreen extends StatelessWidget {
                       );
                     },
                   ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        return Scaffold(
-          appBar: AppBar(),
-          body: const Center(child: CircularProgressIndicator()),
-        );
-      },
+      ],
     );
   }
 
@@ -1070,6 +1116,176 @@ class _ItemPhotoGallery extends StatelessWidget {
     );
     if (shouldSave == true && context.mounted) {
       await _saveToGallery(context, imagePath);
+    }
+  }
+}
+
+class _DesktopItemPhotoPane extends StatefulWidget {
+  const _DesktopItemPhotoPane({
+    required this.itemId,
+    required this.itemName,
+  });
+
+  final String itemId;
+  final String itemName;
+
+  @override
+  State<_DesktopItemPhotoPane> createState() => _DesktopItemPhotoPaneState();
+}
+
+class _DesktopItemPhotoPaneState extends State<_DesktopItemPhotoPane> {
+  int _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final repo = context.read<ItemImageRepository>();
+    final images = repo.getByItemId(widget.itemId);
+
+    if (images.isEmpty) {
+      return Card(
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: 320,
+          child: Center(
+            child: ItemThumbnail(
+              size: 160,
+              label: widget.itemName,
+              colorSeed: widget.itemName,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final safeIndex = _selectedIndex.clamp(0, images.length - 1);
+    final current = images[safeIndex];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: InkWell(
+              onTap: () => _openFullScreen(context, images, safeIndex),
+              child: Hero(
+                tag: current.id,
+                child: Image.file(File(current.filePath), fit: BoxFit.cover),
+              ),
+            ),
+          ),
+        ),
+        if (images.length > 1) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 68,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: images.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, index) {
+                final img = images[index];
+                final selected = index == safeIndex;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => setState(() => _selectedIndex = index),
+                  child: Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected
+                            ? colors.primary
+                            : colors.outlineVariant,
+                        width: selected ? 2.5 : 1,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.file(File(img.filePath), fit: BoxFit.cover),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _saveImage(context, current.filePath),
+          icon: const Icon(Icons.download_outlined, size: 18),
+          label: Text(l10n.savePhotoToGallery),
+        ),
+      ],
+    );
+  }
+
+  void _openFullScreen(
+    BuildContext context,
+    List<ItemImage> images,
+    int initialIndex,
+  ) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            iconTheme: const IconThemeData(color: Colors.white),
+          ),
+          body: PageView.builder(
+            controller: PageController(initialPage: initialIndex),
+            itemCount: images.length,
+            itemBuilder: (_, i) => Hero(
+              tag: images[i].id,
+              child: InteractiveViewer(
+                child: Center(child: Image.file(File(images[i].filePath))),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveImage(BuildContext context, String imagePath) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      if (isDesktopPlatform) {
+        final bytes = await File(imagePath).readAsBytes();
+        final savedUri = await FilePicker.saveFile(
+          fileName: p.basename(imagePath),
+          bytes: bytes,
+        );
+        if (!context.mounted || savedUri == null) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.photoSavedToGallery)));
+        return;
+      }
+      final result = await SaverGallery.saveFile(
+        filePath: imagePath,
+        fileName: p.basename(imagePath),
+        albumPath: 'Orangze',
+        skipIfExists: false,
+      );
+      if (!context.mounted) return;
+      final message = result.isSuccess
+          ? l10n.photoSavedToGallery
+          : l10n.photoSaveToGalleryFailed(
+              result.errorMessage ?? 'Unknown error',
+            );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.photoSaveToGalleryFailed('$error'))),
+      );
     }
   }
 }

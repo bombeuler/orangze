@@ -28,6 +28,7 @@ import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/icon_picker.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/responsive_layout.dart';
 import 'widgets/item_card.dart';
 
 enum _SpaceBrowseMode { category, location }
@@ -118,6 +119,8 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                   ),
                 );
               }
+              final useSplit = context.useSplitLayout;
+              final hideItemTools = !useSplit && _isLocationGridView;
               return Scaffold(
                 appBar: AppBar(
                   title: Text(space.name),
@@ -148,7 +151,7 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                         onPressed: () => setState(_clearSelection),
                       ),
                     ] else ...[
-                      if (_browseMode == _SpaceBrowseMode.category) ...[
+                      if (!useSplit && _browseMode == _SpaceBrowseMode.category) ...[
                         BlocBuilder<CategoryBloc, CategoryState>(
                           builder: (context, state) {
                             final children =
@@ -185,7 +188,7 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                           onPressed: () => _showLocationFilter(space),
                         ),
                       ],
-                      if (!_isLocationGridView) ...[
+                      if (!hideItemTools) ...[
                         IconButton(
                           tooltip: gridView ? l10n.listView : l10n.gridView,
                           icon: Icon(
@@ -253,7 +256,7 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                 body: _buildBody(space, activeIdentity, gridView),
                 floatingActionButton: _selectionMode
                     ? null
-                    : _isLocationGridView
+                    : hideItemTools
                     ? FloatingActionButton.extended(
                         key: const ValueKey('space_add_location_fab'),
                         onPressed: () =>
@@ -329,6 +332,24 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
                 items = items
                     .where((item) => item.identity == identity)
                     .toList();
+              }
+              if (context.useSplitLayout) {
+                final filteredItems = _filterItems(
+                  items,
+                  locations,
+                  categories,
+                );
+                _selectedIds.removeWhere(
+                  (id) => !filteredItems.any((item) => item.id == id),
+                );
+                return _buildDesktopSplitBody(
+                  space: space,
+                  allSpaceItems: items,
+                  filteredItems: filteredItems,
+                  locations: locations,
+                  categories: categories,
+                  gridView: gridView,
+                );
               }
               if (_browseMode == _SpaceBrowseMode.location) {
                 if (_focusedLocationId == null) {
@@ -926,7 +947,307 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
     }
   }
 
+  Widget _buildDesktopSplitBody({
+    required Space space,
+    required List<Item> allSpaceItems,
+    required List<Item> filteredItems,
+    required List<Location> locations,
+    required List<Category> categories,
+    required bool gridView,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final sortedLocations = List<Location>.of(locations)
+      ..sort(
+        (left, right) => compareNames(
+          leftName: left.name,
+          leftId: left.id,
+          rightName: right.name,
+          rightId: right.id,
+        ),
+      );
+    final locationCounts = <String, int>{};
+    for (final item in allSpaceItems) {
+      locationCounts[item.locationId] =
+          (locationCounts[item.locationId] ?? 0) + 1;
+    }
+
+    final rootCategories =
+        categories.where((category) => category.parentId == null).toList()
+          ..sort(
+            (left, right) => compareNames(
+              leftName: left.name,
+              leftId: left.id,
+              rightName: right.name,
+              rightId: right.id,
+            ),
+          );
+    final uncategorizedCount = allSpaceItems
+        .where((item) => item.categoryId == null)
+        .length;
+    final hasAnyFilter =
+        _locationId != null ||
+        _rootCategoryId != null ||
+        _childCategoryId != null ||
+        _uncategorized;
+
+    final activeLocationName = _locationId == null
+        ? null
+        : locations.where((l) => l.id == _locationId).firstOrNull?.name;
+    final activeCategoryName = _uncategorized
+        ? l10n.uncategorized
+        : (_childCategoryId ?? _rootCategoryId) == null
+        ? null
+        : categories
+              .where((c) => c.id == (_childCategoryId ?? _rootCategoryId))
+              .firstOrNull
+              ?.name;
+
+    return Row(
+      children: [
+        Container(
+          key: const ValueKey('space_desktop_sidebar'),
+          width: 264,
+          color: colors.surfaceContainerLow,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+            children: [
+              _SidebarFilterTile(
+                key: const ValueKey('space_sidebar_all_items'),
+                icon: Icons.inventory_2_outlined,
+                label: l10n.allCategories,
+                count: allSpaceItems.length,
+                selected: !hasAnyFilter,
+                onTap: () => setState(() {
+                  _locationId = null;
+                  _selectAllCategories();
+                }),
+              ),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  children: [
+                    Text(
+                      l10n.locations,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: l10n.addLocation,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.add, size: 18),
+                      onPressed: () =>
+                          context.push('/spaces/${space.id}/locations/add'),
+                    ),
+                    IconButton(
+                      tooltip: l10n.manageLocations,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.tune, size: 16),
+                      onPressed: () =>
+                          context.push('/spaces/${space.id}/locations'),
+                    ),
+                  ],
+                ),
+              ),
+              if (sortedLocations.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    l10n.noLocations,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              else
+                ...sortedLocations.map((loc) {
+                  final selected = _locationId == loc.id;
+                  return _SidebarFilterTile(
+                    key: ValueKey('space_sidebar_location_${loc.id}'),
+                    icon: loc.icon != null
+                        ? IconPicker.iconForCodePoint(loc.icon!)
+                        : Icons.place_outlined,
+                    label: loc.name,
+                    count: locationCounts[loc.id] ?? 0,
+                    selected: selected,
+                    onTap: () => setState(() {
+                      _locationId = selected ? null : loc.id;
+                      _clearSelection();
+                    }),
+                  );
+                }),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
+                child: Text(
+                  l10n.categories,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              ...rootCategories.expand((root) {
+                final children =
+                    categories.where((c) => c.parentId == root.id).toList()
+                      ..sort(
+                        (left, right) => compareNames(
+                          leftName: left.name,
+                          leftId: left.id,
+                          rightName: right.name,
+                          rightId: right.id,
+                        ),
+                      );
+                final rootDesc = _descendants(
+                  root.id,
+                  categories,
+                  (c) => c.id,
+                  (c) => c.parentId,
+                );
+                final rootCount = allSpaceItems
+                    .where((item) => rootDesc.contains(item.categoryId))
+                    .length;
+                final rootSelected =
+                    !_uncategorized &&
+                    _rootCategoryId == root.id &&
+                    _childCategoryId == null;
+                return [
+                  _SidebarFilterTile(
+                    key: ValueKey('space_sidebar_category_${root.id}'),
+                    icon: Icons.folder_outlined,
+                    label: root.name,
+                    count: rootCount,
+                    selected: rootSelected,
+                    onTap: () => setState(() {
+                      if (rootSelected) {
+                        _selectAllCategories();
+                      } else {
+                        _uncategorized = false;
+                        _rootCategoryId = root.id;
+                        _childCategoryId = null;
+                        _clearSelection();
+                      }
+                    }),
+                  ),
+                  ...children.map((child) {
+                    final childDesc = _descendants(
+                      child.id,
+                      categories,
+                      (c) => c.id,
+                      (c) => c.parentId,
+                    );
+                    final childCount = allSpaceItems
+                        .where((item) => childDesc.contains(item.categoryId))
+                        .length;
+                    final childSelected =
+                        !_uncategorized && _childCategoryId == child.id;
+                    return _SidebarFilterTile(
+                      key: ValueKey('space_sidebar_category_${child.id}'),
+                      icon: Icons.subdirectory_arrow_right,
+                      label: child.name,
+                      count: childCount,
+                      selected: childSelected,
+                      indent: 14,
+                      onTap: () => setState(() {
+                        if (childSelected) {
+                          _childCategoryId = null;
+                        } else {
+                          _uncategorized = false;
+                          _rootCategoryId = root.id;
+                          _childCategoryId = child.id;
+                        }
+                        _clearSelection();
+                      }),
+                    );
+                  }),
+                ];
+              }),
+              _SidebarFilterTile(
+                key: const ValueKey('space_sidebar_uncategorized'),
+                icon: Icons.label_off_outlined,
+                label: l10n.uncategorized,
+                count: uncategorizedCount,
+                selected: _uncategorized,
+                onTap: () => setState(() {
+                  if (_uncategorized) {
+                    _selectAllCategories();
+                  } else {
+                    _selectUncategorized();
+                  }
+                }),
+              ),
+            ],
+          ),
+        ),
+        VerticalDivider(
+          width: 1,
+          thickness: 1,
+          color: colors.outlineVariant.withAlpha(120),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasAnyFilter)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (activeLocationName != null)
+                        InputChip(
+                          avatar: const Icon(Icons.place_outlined, size: 16),
+                          label: Text(activeLocationName),
+                          onDeleted: () => setState(() {
+                            _locationId = null;
+                            _clearSelection();
+                          }),
+                        ),
+                      if (activeCategoryName != null)
+                        InputChip(
+                          avatar: const Icon(Icons.category_outlined, size: 16),
+                          label: Text(activeCategoryName),
+                          onDeleted: () => setState(_selectAllCategories),
+                        ),
+                      Text(
+                        l10n.itemsCount(filteredItems.length),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: _buildItems(
+                  filteredItems,
+                  locations,
+                  categories,
+                  gridView,
+                  showCategoryChips: false,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   void _addItem(Space space) {
+    if (_locationId != null) {
+      context.push('/items/add', extra: _locationId);
+      return;
+    }
     if (_browseMode == _SpaceBrowseMode.location &&
         _focusedLocationId != null) {
       context.push('/items/add', extra: _focusedLocationId);
@@ -1471,4 +1792,76 @@ class _SpaceLocationCard extends StatelessWidget {
     color: tint.withAlpha(26),
     child: Center(child: Icon(iconData, size: 38, color: tint)),
   );
+}
+
+class _SidebarFilterTile extends StatelessWidget {
+  const _SidebarFilterTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+    this.indent = 0,
+  });
+
+  final IconData icon;
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+  final double indent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(left: indent, bottom: 2),
+      child: Material(
+        color: selected ? colors.secondaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: selected
+                      ? colors.onSecondaryContainer
+                      : colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: selected
+                          ? colors.onSecondaryContainer
+                          : colors.onSurface,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: selected
+                        ? colors.onSecondaryContainer
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
