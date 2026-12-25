@@ -2,6 +2,21 @@
 
 All notable changes to **Orangze** will be documented in this file.
 
+## [1.3.0] - 2026-12-25
+
+### Added
+- **3-Tier Responsive Navigation Shell**: Automatically adapts across viewports — compact bottom `NavigationBar` (`< 680px`), `NavigationRail` (`680–1079px`), and expanded 236px desktop sidebar (`>= 1080px`) with brand header, primary `+ Add Item` CTA, and bottom identity switcher.
+- **Desktop Multi-Column Home**: Centered bounded layout (`maxWidth: 1160`) with multi-column grids for Frequent Items and Spaces on wide screens, replacing horizontal scrolling and removing redundant FAB when sidebar navigation is active.
+- **Desktop Split Space & Item Detail Views (`>= 840px`)**:
+  - Space screen features a persistent 264px left filter sidebar (All Items, Locations with counts and manage/add shortcuts, Categories with indented children and Uncategorized) synced with the right item list/grid and active filter chips.
+  - Item Detail renders a centered 2-column layout with a 380px left photo showcase pane (preview, thumbnail strip, desktop save) and a right scrollable detail pane.
+- **Desktop Split Daily Packing & Suite Library Grid**: Daily Packing (`>= 840px`) places date controls, packing progress, and quick actions in a left 320px sidebar beside the interactive checklist; Suite Library (`>= 680px`) upgrades to an adaptive multi-column card grid.
+- **Centered Bounded Forms & Settings**: All 16 form, picker, profile, and settings screens use `CenteredContentContainer` (`maxWidth: 800–960`), with matching aligned bottom action bar on Add Item.
+- **Adaptive Desktop Dialogs (`showAdaptiveSheet`)**: Migrated all 20 modal bottom sheet call sites across 11 screens to automatically display centered, bounded rounded `Dialog`s (`maxWidth: 540`, `maxHeight: 82%`, close button, `Esc`/backdrop dismiss) on wide viewports (`>= 680px`) while preserving native `BottomSheet`s on mobile.
+
+### Changed
+- Desktop user data (Hive boxes and images) is stored cleanly under `Documents/orangze/` with automatic migration from legacy locations, while mobile storage and backup formats remain 100% backward compatible.
+
 ## [1.2.1] - 2026-12-23
 
 ### Changed
