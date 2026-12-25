@@ -21,6 +21,7 @@ import '../../../data/repositories/item_image_repository.dart';
 import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
 import '../widgets/item_thumbnail.dart';
+import '../widgets/adaptive_sheet.dart';
 import '../widgets/responsive_layout.dart';
 
 class ItemMultiSelectPickerScreen extends StatefulWidget {
@@ -232,9 +233,11 @@ class _ItemMultiSelectPickerScreenState
     List<Location> locations,
     List<Space> spaces,
   ) async {
-    final selected = await showModalBottomSheet<String>(
+    final selected = await showAdaptiveSheet<String>(
       context: context,
+      title: AppLocalizations.of(context).selectLocation,
       builder: (context) => ListView(
+        shrinkWrap: true,
         children: [
           ListTile(
             title: Text(AppLocalizations.of(context).allLocations),
@@ -261,9 +264,11 @@ class _ItemMultiSelectPickerScreenState
   }
 
   Future<void> _chooseCategory(List<Category> categories) async {
-    final selected = await showModalBottomSheet<String>(
+    final selected = await showAdaptiveSheet<String>(
       context: context,
+      title: AppLocalizations.of(context).selectCategory,
       builder: (context) => ListView(
+        shrinkWrap: true,
         children: [
           ListTile(
             title: Text(AppLocalizations.of(context).allCategories),

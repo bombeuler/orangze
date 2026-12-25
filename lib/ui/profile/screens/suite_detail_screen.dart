@@ -19,6 +19,7 @@ import '../../../data/models/space.dart';
 import '../../../data/repositories/item_image_repository.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/confirm_dialog.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../../home/screens/widgets/item_card.dart';
 
@@ -189,8 +190,9 @@ class SuiteDetailScreen extends StatelessWidget {
   void _showMoveDialog(BuildContext context, Suite suite) {
     final l10n = AppLocalizations.of(context);
     final suiteBloc = context.read<SuiteBloc>();
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
+      title: l10n.moveSuite,
       showDragHandle: true,
       builder: (ctx) => BlocBuilder<SpaceBloc, SpaceState>(
         builder: (context, spaceState) {

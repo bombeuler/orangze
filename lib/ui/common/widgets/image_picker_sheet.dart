@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/storage_paths.dart';
 import '../../../l10n/l10n.dart';
+import 'adaptive_sheet.dart';
 
 Future<void> showImagePickerSheet(
   BuildContext context, {
@@ -10,8 +11,9 @@ Future<void> showImagePickerSheet(
   bool? showCamera,
 }) {
   final allowCamera = showCamera ?? !isDesktopPlatform;
-  return showModalBottomSheet(
+  return showAdaptiveSheet(
     context: context,
+    title: AppLocalizations.of(context).photo,
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),

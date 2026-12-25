@@ -17,6 +17,7 @@ import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/empty_state.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 
 class LocationTreeScreen extends StatefulWidget {
@@ -136,8 +137,9 @@ class _LocationTreeScreenState extends State<LocationTreeScreen> {
 
   void _showMenu(Location location) {
     final l10n = AppLocalizations.of(context);
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
+      title: location.name,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

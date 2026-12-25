@@ -18,6 +18,7 @@ import '../../../data/repositories/daily_suite_plan_repository.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/screens/item_multi_select_picker_screen.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../../../bloc/location/location_bloc.dart';
 import '../../../bloc/location/location_state.dart';
@@ -215,21 +216,24 @@ class _SuitesHubScreenState extends State<SuitesHubScreen> {
     List<String> currentItemIds,
   ) async {
     final selected = <String>{};
-    await showModalBottomSheet<void>(
+    await showAdaptiveSheet<void>(
       context: context,
+      title: AppLocalizations.of(context).addFromSuites,
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  AppLocalizations.of(context).addFromSuites,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
+                if (!sheetContext.isWideLayout) ...[
+                  Text(
+                    AppLocalizations.of(context).addFromSuites,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 Flexible(
                   child: ListView(
                     shrinkWrap: true,

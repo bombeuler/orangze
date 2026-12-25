@@ -37,6 +37,7 @@ import '../../../../data/repositories/daily_suite_plan_repository.dart';
 import '../../../../data/repositories/item_image_repository.dart';
 import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../../common/widgets/tag_chip.dart';
 
@@ -676,8 +677,9 @@ class ItemDetailScreen extends StatelessWidget {
           rightId: right.id,
         ),
       );
-    final destination = await showModalBottomSheet<String>(
+    final destination = await showAdaptiveSheet<String>(
       context: context,
+      title: AppLocalizations.of(context).moveToLocation,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: ListView(
@@ -1104,8 +1106,9 @@ class _ItemPhotoGallery extends StatelessWidget {
 
   Future<void> _showPhotoActions(BuildContext context, String imagePath) async {
     final l10n = AppLocalizations.of(context);
-    final shouldSave = await showModalBottomSheet<bool>(
+    final shouldSave = await showAdaptiveSheet<bool>(
       context: context,
+      title: l10n.photo,
       builder: (sheetContext) => SafeArea(
         child: ListTile(
           leading: const Icon(Icons.download),

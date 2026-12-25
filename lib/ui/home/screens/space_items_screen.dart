@@ -28,6 +28,7 @@ import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/icon_picker.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 import 'widgets/item_card.dart';
 
@@ -618,8 +619,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
 
   void _showLocationMenu(Space space, Location location) {
     final l10n = AppLocalizations.of(context);
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
+      title: location.name,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -841,8 +843,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
               rightId: right.id,
             ),
           );
-    final result = await showModalBottomSheet<_LocationFilterResult>(
+    final result = await showAdaptiveSheet<_LocationFilterResult>(
       context: context,
+      title: AppLocalizations.of(context).locationFilter,
       showDragHandle: true,
       builder: (context) => _LocationFilterSheet(
         locations: locations,
@@ -865,8 +868,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
     if (locationState is! LocationsLoaded || spaceState is! SpacesLoaded) {
       return;
     }
-    final destination = await showModalBottomSheet<String>(
+    final destination = await showAdaptiveSheet<String>(
       context: context,
+      title: AppLocalizations.of(context).moveToLocation,
       showDragHandle: true,
       builder: (context) => _MoveDestinationSheet(
         locations: locationState.locations,
@@ -883,8 +887,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
   Future<void> _categorizeSelected() async {
     final state = context.read<CategoryBloc>().state;
     if (state is! CategoriesLoaded) return;
-    final result = await showModalBottomSheet<_CategoryDestinationResult>(
+    final result = await showAdaptiveSheet<_CategoryDestinationResult>(
       context: context,
+      title: AppLocalizations.of(context).moveToCategory,
       showDragHandle: true,
       builder: (context) => _CategoryDestinationSheet(
         categories: state.categories,
@@ -907,8 +912,9 @@ class _SpaceItemsScreenState extends State<SpaceItemsScreen> {
         rightId: right.id,
       ),
     );
-    final result = await showModalBottomSheet<_CategoryFilterResult>(
+    final result = await showAdaptiveSheet<_CategoryFilterResult>(
       context: context,
+      title: AppLocalizations.of(context).categories,
       showDragHandle: true,
       builder: (context) => _ChildCategoryFilterSheet(
         categories: children,
@@ -1528,10 +1534,11 @@ class _CategoryDestinationSheet extends StatelessWidget {
     child: ListView(
       shrinkWrap: true,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ),
+        if (!context.isWideLayout)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          ),
         ListTile(
           leading: const Icon(Icons.remove_circle_outline),
           title: Text(uncategorizedLabel),

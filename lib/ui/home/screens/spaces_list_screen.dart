@@ -27,6 +27,7 @@ import '../../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 import 'widgets/space_card.dart';
 
@@ -396,8 +397,9 @@ class SpacesListScreen extends StatelessWidget {
         settingsState is SettingsLoaded &&
         settingsState.settings.defaultSpaceId == space.id;
 
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
+      title: space.name,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

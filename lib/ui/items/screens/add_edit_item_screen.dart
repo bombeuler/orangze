@@ -38,6 +38,7 @@ import '../../common/widgets/photo_grid.dart';
 import '../../common/widgets/icon_picker.dart';
 import '../../common/widgets/color_picker.dart';
 import '../../common/widgets/tag_chip.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/image_picker_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 
@@ -653,8 +654,9 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
           rightId: right.id,
         ),
       );
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
+      title: l10n.selectCategory,
       builder: (ctx) => ListView(
         shrinkWrap: true,
         children: [
@@ -986,16 +988,14 @@ class _LocationSelector extends StatelessWidget {
     ValueChanged<String> onSelected,
   ) {
     final l10n = AppLocalizations.of(context);
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
+      title: l10n.selectLocation,
       isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.7,
-        maxChildSize: 0.9,
-        minChildSize: 0.4,
-        expand: false,
-        builder: (ctx, scrollController) => ListView(
+      builder: (ctx) {
+        Widget buildList(ScrollController? scrollController) => ListView(
           controller: scrollController,
+          shrinkWrap: scrollController == null,
           children:
               (List.of(spaces)..sort(
                     (left, right) => compareNames(
@@ -1059,8 +1059,19 @@ class _LocationSelector extends StatelessWidget {
                     );
                   })
                   .toList(),
-        ),
-      ),
+        );
+
+        if (ctx.isWideLayout) {
+          return buildList(null);
+        }
+        return DraggableScrollableSheet(
+          initialChildSize: 0.7,
+          maxChildSize: 0.9,
+          minChildSize: 0.4,
+          expand: false,
+          builder: (ctx, scrollController) => buildList(scrollController),
+        );
+      },
     );
   }
 }

@@ -29,6 +29,7 @@ import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../../home/screens/widgets/item_card.dart';
 
@@ -586,11 +587,12 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
         tags is! TagsLoaded) {
       return;
     }
-    final selection = await showModalBottomSheet<_ItemFilters>(
+    final selection = await showAdaptiveSheet<_ItemFilters>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      showDesktopCloseButton: false,
       builder: (context) => _ItemFiltersSheet(
         initialLocationId: _locationFilterId,
         initialCategoryId: _categoryFilterId,
@@ -631,10 +633,12 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
     if (locations is! LocationsLoaded) return;
     final spaceState = context.read<SpaceBloc>().state;
     final spaces = spaceState is SpacesLoaded ? spaceState.spaces : <Space>[];
-    final destination = await showModalBottomSheet<String>(
+    final destination = await showAdaptiveSheet<String>(
       context: context,
+      title: AppLocalizations.of(context).moveToLocation,
       showDragHandle: true,
       builder: (context) => ListView(
+        shrinkWrap: true,
         children: _sortedLocations(locations.locations)
             .map(
               (location) => ListTile(
@@ -658,8 +662,9 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
   Future<void> _categorizeSelected() async {
     final state = context.read<CategoryBloc>().state;
     if (state is! CategoriesLoaded) return;
-    final result = await showModalBottomSheet<_CategoryDestinationResult>(
+    final result = await showAdaptiveSheet<_CategoryDestinationResult>(
       context: context,
+      title: AppLocalizations.of(context).moveToCategory,
       showDragHandle: true,
       builder: (context) => _CategoryDestinationSheet(
         categories: state.categories,
@@ -1003,17 +1008,73 @@ class _ItemFiltersSheetState extends State<_ItemFiltersSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return DraggableScrollableSheet(
-      initialChildSize: .72,
-      minChildSize: .48,
-      maxChildSize: .92,
-      expand: false,
-      builder: (context, scrollController) => Material(
+    Widget buildContent(BuildContext context, ScrollController? scrollController) {
+      final list = ListView(
+        controller: scrollController,
+        shrinkWrap: scrollController == null,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        children: [
+          _FilterSelectionTile(
+            key: const ValueKey('item_filter_location_tile'),
+            icon: Icons.place_outlined,
+            label: l10n.locations,
+            value: _locationId == null
+                ? l10n.allLocations
+                : _locationPathFor(_locationId!, widget.locations),
+            onTap: _pickLocation,
+          ),
+          const SizedBox(height: 8),
+          _FilterSelectionTile(
+            key: const ValueKey('item_filter_category_tile'),
+            icon: Icons.category_outlined,
+            label: l10n.categories,
+            value: _categoryId == null
+                ? l10n.allCategories
+                : _categoryPathFor(_categoryId!, widget.categories),
+            onTap: _pickCategory,
+          ),
+          const SizedBox(height: 8),
+          _FilterSelectionTile(
+            key: const ValueKey('item_filter_tag_tile'),
+            icon: Icons.sell_outlined,
+            label: l10n.filterByTag,
+            value: _tagId == null
+                ? l10n.allTags
+                : widget.tags
+                          .where((tag) => tag.id == _tagId)
+                          .firstOrNull
+                          ?.name ??
+                      l10n.allTags,
+            onTap: _pickTag,
+          ),
+          const SizedBox(height: 20),
+          Text(
+            l10n.sortBy,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          ..._ItemSort.values.map(
+            (sort) => RadioListTile<_ItemSort>(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: sort,
+              groupValue: _sort,
+              title: Text(_sortLabel(l10n, sort)),
+              onChanged: (value) => setState(() => _sort = value!),
+            ),
+          ),
+        ],
+      );
+
+      return Material(
         color: Theme.of(context).colorScheme.surface,
         child: Column(
+          mainAxisSize: scrollController == null
+              ? MainAxisSize.min
+              : MainAxisSize.max,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 16, 8),
+              padding: const EdgeInsets.fromLTRB(24, 12, 12, 8),
               child: Row(
                 children: [
                   Expanded(
@@ -1032,63 +1093,10 @@ class _ItemFiltersSheetState extends State<_ItemFiltersSheet> {
                 ],
               ),
             ),
-            Expanded(
-              child: ListView(
-                controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                children: [
-                  _FilterSelectionTile(
-                    key: const ValueKey('item_filter_location_tile'),
-                    icon: Icons.place_outlined,
-                    label: l10n.locations,
-                    value: _locationId == null
-                        ? l10n.allLocations
-                        : _locationPathFor(_locationId!, widget.locations),
-                    onTap: _pickLocation,
-                  ),
-                  const SizedBox(height: 8),
-                  _FilterSelectionTile(
-                    key: const ValueKey('item_filter_category_tile'),
-                    icon: Icons.category_outlined,
-                    label: l10n.categories,
-                    value: _categoryId == null
-                        ? l10n.allCategories
-                        : _categoryPathFor(_categoryId!, widget.categories),
-                    onTap: _pickCategory,
-                  ),
-                  const SizedBox(height: 8),
-                  _FilterSelectionTile(
-                    key: const ValueKey('item_filter_tag_tile'),
-                    icon: Icons.sell_outlined,
-                    label: l10n.filterByTag,
-                    value: _tagId == null
-                        ? l10n.allTags
-                        : widget.tags
-                                  .where((tag) => tag.id == _tagId)
-                                  .firstOrNull
-                                  ?.name ??
-                              l10n.allTags,
-                    onTap: _pickTag,
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    l10n.sortBy,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  ..._ItemSort.values.map(
-                    (sort) => RadioListTile<_ItemSort>(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      value: sort,
-                      groupValue: _sort,
-                      title: Text(_sortLabel(l10n, sort)),
-                      onChanged: (value) => setState(() => _sort = value!),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            if (scrollController == null)
+              Flexible(child: list)
+            else
+              Expanded(child: list),
             SafeArea(
               top: false,
               child: Padding(
@@ -1124,7 +1132,18 @@ class _ItemFiltersSheetState extends State<_ItemFiltersSheet> {
             ),
           ],
         ),
-      ),
+      );
+    }
+
+    if (context.isWideLayout) {
+      return buildContent(context, null);
+    }
+    return DraggableScrollableSheet(
+      initialChildSize: .72,
+      minChildSize: .48,
+      maxChildSize: .92,
+      expand: false,
+      builder: buildContent,
     );
   }
 
@@ -1190,11 +1209,12 @@ class _ItemFiltersSheetState extends State<_ItemFiltersSheet> {
     required String title,
     required T? selected,
     required List<_FilterChoice<T>> choices,
-  }) => showModalBottomSheet<_FilterSelection<T>>(
+  }) => showAdaptiveSheet<_FilterSelection<T>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
+    showDesktopCloseButton: false,
     builder: (context) =>
         _FilterChoicesSheet(title: title, selected: selected, choices: choices),
   );
@@ -1259,57 +1279,75 @@ class _FilterChoicesSheet<T> extends StatelessWidget {
   final List<_FilterChoice<T>> choices;
 
   @override
-  Widget build(BuildContext context) => DraggableScrollableSheet(
-    initialChildSize: .58,
-    minChildSize: .36,
-    maxChildSize: .9,
-    expand: false,
-    builder: (context, scrollController) => Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge,
+  Widget build(BuildContext context) {
+    Widget buildContent(BuildContext context, ScrollController? scrollController) {
+      final list = ListView.builder(
+        controller: scrollController,
+        shrinkWrap: scrollController == null,
+        itemCount: choices.length,
+        itemBuilder: (context, index) {
+          final choice = choices[index];
+          return ListTile(
+            title: Text(choice.label),
+            trailing: choice.value == selected
+                ? Icon(
+                    Icons.check,
+                    color: Theme.of(context).colorScheme.primary,
+                  )
+                : null,
+            onTap: () =>
+                Navigator.pop(context, _FilterSelection<T>(choice.value)),
+          );
+        },
+      );
+
+      return Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: Column(
+          mainAxisSize: scrollController == null
+              ? MainAxisSize.min
+              : MainAxisSize.max,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              controller: scrollController,
-              itemCount: choices.length,
-              itemBuilder: (context, index) {
-                final choice = choices[index];
-                return ListTile(
-                  title: Text(choice.label),
-                  trailing: choice.value == selected
-                      ? Icon(
-                          Icons.check,
-                          color: Theme.of(context).colorScheme.primary,
-                        )
-                      : null,
-                  onTap: () =>
-                      Navigator.pop(context, _FilterSelection<T>(choice.value)),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+            if (scrollController == null)
+              Flexible(child: list)
+            else
+              Expanded(child: list),
+          ],
+        ),
+      );
+    }
+
+    if (context.isWideLayout) {
+      return buildContent(context, null);
+    }
+    return DraggableScrollableSheet(
+      initialChildSize: .58,
+      minChildSize: .36,
+      maxChildSize: .9,
+      expand: false,
+      builder: buildContent,
+    );
+  }
 }
 
 Set<String> _descendants<T>(
@@ -1358,10 +1396,11 @@ class _CategoryDestinationSheet extends StatelessWidget {
     child: ListView(
       shrinkWrap: true,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ),
+        if (!context.isWideLayout)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          ),
         ListTile(
           leading: const Icon(Icons.remove_circle_outline),
           title: Text(uncategorizedLabel),

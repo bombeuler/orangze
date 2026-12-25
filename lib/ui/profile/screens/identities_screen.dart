@@ -10,6 +10,7 @@ import '../../../core/utils/image_utils.dart';
 import '../../../data/services/identity_service.dart';
 import '../../../data/services/image_service.dart';
 import '../../../l10n/l10n.dart';
+import '../../common/widgets/adaptive_sheet.dart';
 import '../../common/widgets/responsive_layout.dart';
 
 class IdentitiesScreen extends StatelessWidget {
@@ -99,8 +100,9 @@ class IdentitiesScreen extends StatelessWidget {
     required String? avatarPath,
     required bool canDelete,
   }) async {
-    final action = await showModalBottomSheet<_IdentityAction>(
+    final action = await showAdaptiveSheet<_IdentityAction>(
       context: context,
+      title: name,
       builder: (sheetContext) => SafeArea(
         child: Wrap(
           children: [
