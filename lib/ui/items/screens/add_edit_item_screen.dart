@@ -39,6 +39,7 @@ import '../../common/widgets/icon_picker.dart';
 import '../../common/widgets/color_picker.dart';
 import '../../common/widgets/tag_chip.dart';
 import '../../common/widgets/image_picker_sheet.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class AddEditItemScreen extends StatefulWidget {
   final String? itemId;
@@ -186,7 +187,9 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
         bottomNavigationBar: isEditing
             ? null
             : SafeArea(
-                child: Padding(
+                child: CenteredContentContainer(
+                  maxWidth: 800,
+                  shrinkWrapHeight: true,
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: Row(
                     children: [
@@ -211,8 +214,10 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
               ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
+          child: CenteredContentContainer(
+            maxWidth: 800,
+            child: Form(
+              key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -477,6 +482,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   maxLines: 3,
                 ),
               ],
+            ),
             ),
           ),
         ),

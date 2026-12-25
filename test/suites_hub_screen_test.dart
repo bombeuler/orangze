@@ -248,4 +248,52 @@ void main() {
     await settleAsync(tester);
     expect(find.text('已装包 0/2'), findsOneWidget);
   });
+
+  testWidgets('renders 2-column daily packing and suite grid on wide desktop', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.runAsync(() async {
+      await Hive.box<Suite>(kSuitesBox).put(
+        'commute',
+        Suite(
+          id: 'commute',
+          name: '通勤套装',
+          memberItemIds: ['charger', 'bottle'],
+          identity: 'Me',
+        ),
+      );
+      await DailySuitePlanRepository().setItemsForDate('Me', DateTime.now(), [
+        'charger',
+        'bottle',
+      ]);
+    });
+    suiteBloc.add(LoadSuites());
+
+    await tester.pumpWidget(buildSubject());
+    await settleAsync(tester);
+
+    expect(
+      find.byKey(const ValueKey('daily_plan_desktop_sidebar')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('daily_plan_desktop_list')),
+      findsOneWidget,
+    );
+    expect(find.text('已装包 0/2'), findsOneWidget);
+
+    await tester.tap(find.text('套装库'));
+    await settleAsync(tester);
+
+    expect(
+      find.byKey(const ValueKey('suite_library_desktop_grid')),
+      findsOneWidget,
+    );
+    expect(find.text('通勤套装'), findsOneWidget);
+  });
 }

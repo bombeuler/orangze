@@ -65,11 +65,13 @@ class CenteredContentContainer extends StatelessWidget {
     required this.child,
     this.maxWidth = 820.0,
     this.padding,
+    this.shrinkWrapHeight = false,
   });
 
   final Widget child;
   final double maxWidth;
   final EdgeInsetsGeometry? padding;
+  final bool shrinkWrapHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +82,11 @@ class CenteredContentContainer extends StatelessWidget {
     if (padding != null) {
       content = Padding(padding: padding!, child: content);
     }
-    return Align(alignment: Alignment.topCenter, child: content);
+    return Align(
+      alignment: Alignment.topCenter,
+      heightFactor: shrinkWrapHeight ? 1.0 : null,
+      child: content,
+    );
   }
 }
 

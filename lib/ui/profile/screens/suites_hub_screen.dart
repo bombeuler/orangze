@@ -18,6 +18,7 @@ import '../../../data/repositories/daily_suite_plan_repository.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/screens/item_multi_select_picker_screen.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/responsive_layout.dart';
 import '../../../bloc/location/location_bloc.dart';
 import '../../../bloc/location/location_state.dart';
 import '../../../bloc/space/space_bloc.dart';
@@ -72,36 +73,44 @@ class _SuitesHubScreenState extends State<SuitesHubScreen> {
                 body: Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SegmentedButton<bool>(
-                              segments: [
-                                ButtonSegment(
-                                  value: false,
-                                  icon: const Icon(Icons.today_outlined),
-                                  label: Text(l10n.dailyPlan),
-                                ),
-                                ButtonSegment(
-                                  value: true,
-                                  icon: const Icon(Icons.widgets_outlined),
-                                  label: Text(l10n.suiteLibrary),
-                                ),
-                              ],
-                              selected: {_library},
-                              onSelectionChanged: (selection) {
-                                setState(() => _library = selection.first);
-                              },
+                      padding: EdgeInsets.fromLTRB(
+                        context.isWideLayout ? 24 : 16,
+                        12,
+                        context.isWideLayout ? 24 : 16,
+                        12,
+                      ),
+                      child: CenteredContentContainer(
+                        maxWidth: 1160,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SegmentedButton<bool>(
+                                segments: [
+                                  ButtonSegment(
+                                    value: false,
+                                    icon: const Icon(Icons.today_outlined),
+                                    label: Text(l10n.dailyPlan),
+                                  ),
+                                  ButtonSegment(
+                                    value: true,
+                                    icon: const Icon(Icons.widgets_outlined),
+                                    label: Text(l10n.suiteLibrary),
+                                  ),
+                                ],
+                                selected: {_library},
+                                onSelectionChanged: (selection) {
+                                  setState(() => _library = selection.first);
+                                },
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton.filledTonal(
-                            tooltip: l10n.selectDate,
-                            icon: const Icon(Icons.calendar_month_outlined),
-                            onPressed: () => _selectDate(context),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            IconButton.filledTonal(
+                              tooltip: l10n.selectDate,
+                              icon: const Icon(Icons.calendar_month_outlined),
+                              onPressed: () => _selectDate(context),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     Expanded(
@@ -369,28 +378,304 @@ class _DailyPlan extends StatelessWidget {
         final primaryImages = context
             .read<ItemImageRepository>()
             .primaryByItemId();
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+
+        Widget buildDateNav() => Row(
           children: [
-            Row(
+            IconButton(
+              onPressed: onPrevious,
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: Text(
+                '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              onPressed: onNext,
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        );
+
+        Widget buildProgressCard() => Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IconButton(
-                  onPressed: onPrevious,
-                  icon: const Icon(Icons.chevron_left),
+                Row(
+                  children: [
+                    Icon(
+                      packedCount == items.length
+                          ? Icons.check_circle_rounded
+                          : Icons.checklist_rounded,
+                      size: 20,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        packedCount == items.length
+                            ? '${l10n.packedProgress(packedCount, items.length)} · ${l10n.allPacked}'
+                            : l10n.packedProgress(packedCount, items.length),
+                        key: const ValueKey('daily_bag_progress_text'),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: Text(
-                    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: items.isEmpty ? 0 : packedCount / items.length,
+                    minHeight: 7,
                   ),
                 ),
-                IconButton(
-                  onPressed: onNext,
-                  icon: const Icon(Icons.chevron_right),
+                if ((packedCount > 0 && onResetChecks != null) ||
+                    (yesterdayItemCount > 0 && onCopyYesterday != null)) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      if (packedCount > 0 && onResetChecks != null)
+                        TextButton(
+                          key: const ValueKey('daily_bag_reset_checks_button'),
+                          onPressed: onResetChecks,
+                          child: Text(l10n.resetChecks),
+                        ),
+                      if (yesterdayItemCount > 0 && onCopyYesterday != null)
+                        TextButton(
+                          key: const ValueKey(
+                            'daily_bag_copy_yesterday_button',
+                          ),
+                          onPressed: onCopyYesterday,
+                          child: Text(l10n.copyYesterday),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+
+        Widget buildChecklistItem(Item item) {
+          final checked = checkedSet.contains(item.id);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Dismissible(
+              key: ValueKey('daily_bag_dismiss_${item.id}'),
+              direction: onRemoveItem == null
+                  ? DismissDirection.none
+                  : DismissDirection.endToStart,
+              background: Container(
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 20),
+                decoration: BoxDecoration(
+                  color: colors.errorContainer,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  Icons.delete_outline,
+                  color: colors.onErrorContainer,
+                ),
+              ),
+              onDismissed: (_) => onRemoveItem?.call(item.id),
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('daily_bag_row_${item.id}'),
+                  onTap: onToggleChecked == null
+                      ? null
+                      : () => onToggleChecked!(item.id),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          key: ValueKey('daily_bag_check_${item.id}'),
+                          value: checked,
+                          onChanged: onToggleChecked == null
+                              ? null
+                              : (_) => onToggleChecked!(item.id),
+                        ),
+                        Opacity(
+                          opacity: checked ? 0.55 : 1,
+                          child: ItemThumbnail(
+                            imagePath: primaryImages[item.id]?.filePath,
+                            size: 46,
+                            label: item.name,
+                            colorSeed: item.categoryId ?? item.name,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      decoration: checked
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      color: checked
+                                          ? colors.onSurfaceVariant
+                                          : null,
+                                    ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _buildLocationPath(
+                                  item.locationId,
+                                  locations,
+                                  spaces,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: l10n.moreOptions,
+                          onSelected: (action) {
+                            if (action == 'detail') {
+                              context.push('/items/${item.id}');
+                            } else if (action == 'remove') {
+                              onRemoveItem?.call(item.id);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'detail',
+                              child: Text(l10n.viewDetails),
+                            ),
+                            PopupMenuItem(
+                              value: 'remove',
+                              child: Text(
+                                l10n.removeFromDailyBag,
+                                style: TextStyle(color: colors.error),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        if (context.useSplitLayout) {
+          return CenteredContentContainer(
+            maxWidth: 1160,
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  key: const ValueKey('daily_plan_desktop_sidebar'),
+                  width: 320,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
+                            ),
+                            child: Column(
+                              children: [
+                                buildDateNav(),
+                                if (!_sameDate(date, DateTime.now()))
+                                  TextButton(
+                                    onPressed: onToday,
+                                    child: Text(l10n.today),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (items.isNotEmpty) buildProgressCard(),
+                        FilledButton.icon(
+                          onPressed: onAddFromSuites,
+                          icon: const Icon(Icons.widgets_outlined),
+                          label: Text(l10n.addFromSuites),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.tonalIcon(
+                          onPressed: onAddItems,
+                          icon: const Icon(Icons.add),
+                          label: Text(l10n.addItem),
+                        ),
+                        if (items.isEmpty &&
+                            yesterdayItemCount > 0 &&
+                            onCopyYesterday != null) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            key: const ValueKey(
+                              'daily_bag_copy_yesterday_button',
+                            ),
+                            onPressed: onCopyYesterday,
+                            icon: const Icon(
+                              Icons.content_copy_outlined,
+                              size: 18,
+                            ),
+                            label: Text(
+                              l10n.copyYesterdayCount(yesterdayItemCount),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 24),
+                Expanded(
+                  key: const ValueKey('daily_plan_desktop_list'),
+                  child: items.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Text(
+                              l10n.dailyBagEmpty,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.only(bottom: 32),
+                          children: items.map(buildChecklistItem).toList(),
+                        ),
                 ),
               ],
             ),
+          );
+        }
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          children: [
+            buildDateNav(),
             if (!_sameDate(date, DateTime.now()))
               Align(
                 alignment: Alignment.center,
@@ -445,191 +730,8 @@ class _DailyPlan extends StatelessWidget {
                 ),
               )
             else ...[
-              Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            packedCount == items.length
-                                ? Icons.check_circle_rounded
-                                : Icons.checklist_rounded,
-                            size: 20,
-                            color: colors.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              packedCount == items.length
-                                  ? '${l10n.packedProgress(packedCount, items.length)} · ${l10n.allPacked}'
-                                  : l10n.packedProgress(
-                                      packedCount,
-                                      items.length,
-                                    ),
-                              key: const ValueKey('daily_bag_progress_text'),
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          if (packedCount > 0 && onResetChecks != null)
-                            TextButton(
-                              key: const ValueKey(
-                                'daily_bag_reset_checks_button',
-                              ),
-                              onPressed: onResetChecks,
-                              child: Text(l10n.resetChecks),
-                            ),
-                          if (yesterdayItemCount > 0 &&
-                              onCopyYesterday != null)
-                            TextButton(
-                              key: const ValueKey(
-                                'daily_bag_copy_yesterday_button',
-                              ),
-                              onPressed: onCopyYesterday,
-                              child: Text(l10n.copyYesterday),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: items.isEmpty
-                              ? 0
-                              : packedCount / items.length,
-                          minHeight: 7,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              ...items.map((item) {
-                final checked = checkedSet.contains(item.id);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Dismissible(
-                    key: ValueKey('daily_bag_dismiss_${item.id}'),
-                    direction: onRemoveItem == null
-                        ? DismissDirection.none
-                        : DismissDirection.endToStart,
-                    background: Container(
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: 20),
-                      decoration: BoxDecoration(
-                        color: colors.errorContainer,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(
-                        Icons.delete_outline,
-                        color: colors.onErrorContainer,
-                      ),
-                    ),
-                    onDismissed: (_) => onRemoveItem?.call(item.id),
-                    child: Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        key: ValueKey('daily_bag_row_${item.id}'),
-                        onTap: onToggleChecked == null
-                            ? null
-                            : () => onToggleChecked!(item.id),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              Checkbox(
-                                key: ValueKey('daily_bag_check_${item.id}'),
-                                value: checked,
-                                onChanged: onToggleChecked == null
-                                    ? null
-                                    : (_) => onToggleChecked!(item.id),
-                              ),
-                              Opacity(
-                                opacity: checked ? 0.55 : 1,
-                                child: ItemThumbnail(
-                                  imagePath: primaryImages[item.id]?.filePath,
-                                  size: 46,
-                                  label: item.name,
-                                  colorSeed: item.categoryId ?? item.name,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall
-                                          ?.copyWith(
-                                            decoration: checked
-                                                ? TextDecoration.lineThrough
-                                                : null,
-                                            color: checked
-                                                ? colors.onSurfaceVariant
-                                                : null,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _buildLocationPath(
-                                        item.locationId,
-                                        locations,
-                                        spaces,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              PopupMenuButton<String>(
-                                tooltip: l10n.moreOptions,
-                                onSelected: (action) {
-                                  if (action == 'detail') {
-                                    context.push('/items/${item.id}');
-                                  } else if (action == 'remove') {
-                                    onRemoveItem?.call(item.id);
-                                  }
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(
-                                    value: 'detail',
-                                    child: Text(l10n.viewDetails),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'remove',
-                                    child: Text(
-                                      l10n.removeFromDailyBag,
-                                      style: TextStyle(color: colors.error),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
+              buildProgressCard(),
+              ...items.map(buildChecklistItem),
             ],
           ],
         );
@@ -646,6 +748,43 @@ class _SuiteLibrary extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     if (suites.isEmpty) return Center(child: Text(l10n.noSuites));
+    if (context.isWideLayout) {
+      return CenteredContentContainer(
+        maxWidth: 1160,
+        child: GridView.builder(
+          key: const ValueKey('suite_library_desktop_grid'),
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 96),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 360,
+            mainAxisExtent: 86,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+          ),
+          itemCount: suites.length,
+          itemBuilder: (_, index) {
+            final suite = suites[index];
+            return Card(
+              clipBehavior: Clip.antiAlias,
+              child: Center(
+                child: ListTile(
+                  leading: const Icon(Icons.widgets_outlined),
+                  title: Text(
+                    suite.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${suite.memberItemIds.length} ${l10n.suiteMembers}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/suites/${suite.id}'),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
       itemCount: suites.length,

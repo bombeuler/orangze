@@ -10,6 +10,7 @@ import '../../../core/utils/image_utils.dart';
 import '../../../data/services/identity_service.dart';
 import '../../../data/services/image_service.dart';
 import '../../../l10n/l10n.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class IdentitiesScreen extends StatelessWidget {
   const IdentitiesScreen({super.key});
@@ -33,7 +34,9 @@ class IdentitiesScreen extends StatelessWidget {
             onPressed: () => _showIdentityDialog(context),
             child: const Icon(Icons.add),
           ),
-          body: Column(
+          body: CenteredContentContainer(
+            maxWidth: 800,
+            child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -83,6 +86,7 @@ class IdentitiesScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         );
       },

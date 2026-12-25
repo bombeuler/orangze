@@ -10,6 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/color_picker.dart';
 import '../../common/widgets/confirm_dialog.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class TagsListScreen extends StatelessWidget {
   const TagsListScreen({super.key});
@@ -20,7 +21,9 @@ class TagsListScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.tagsManagement)),
-      body: BlocBuilder<TagBloc, TagState>(
+      body: CenteredContentContainer(
+        maxWidth: 800,
+        child: BlocBuilder<TagBloc, TagState>(
         builder: (context, state) {
           if (state is TagsLoaded) {
             if (state.tags.isEmpty) {
@@ -112,6 +115,7 @@ class TagsListScreen extends StatelessWidget {
           }
           return const Center(child: CircularProgressIndicator());
         },
+      ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/profile/tags/add'),

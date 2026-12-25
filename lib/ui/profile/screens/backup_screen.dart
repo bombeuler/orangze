@@ -26,6 +26,7 @@ import '../../../bloc/settings/settings_bloc.dart';
 import '../../../bloc/settings/settings_event.dart';
 import '../../../data/services/backup_service.dart';
 import '../../../l10n/l10n.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -45,7 +46,9 @@ class _BackupScreenState extends State<BackupScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.backup)),
-      body: BlocBuilder<SpaceBloc, SpaceState>(
+      body: CenteredContentContainer(
+        maxWidth: 800,
+        child: BlocBuilder<SpaceBloc, SpaceState>(
         builder: (context, spaceState) {
           final spCount = spaceState is SpacesLoaded
               ? spaceState.spaces.length
@@ -98,6 +101,7 @@ class _BackupScreenState extends State<BackupScreen> {
             },
           );
         },
+      ),
       ),
     );
   }

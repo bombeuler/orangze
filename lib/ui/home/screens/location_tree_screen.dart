@@ -17,6 +17,7 @@ import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/empty_state.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class LocationTreeScreen extends StatefulWidget {
   const LocationTreeScreen({super.key, required this.spaceId});
@@ -51,7 +52,9 @@ class _LocationTreeScreenState extends State<LocationTreeScreen> {
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.locations)),
-        body: BlocBuilder<LocationBloc, LocationState>(
+        body: CenteredContentContainer(
+          maxWidth: 960,
+          child: BlocBuilder<LocationBloc, LocationState>(
           builder: (context, locationState) {
             if (locationState is! LocationsLoaded) {
               return const Center(child: CircularProgressIndicator());
@@ -119,6 +122,7 @@ class _LocationTreeScreenState extends State<LocationTreeScreen> {
                   ),
             );
           },
+        ),
         ),
         floatingActionButton: FloatingActionButton(
           key: const ValueKey('add_location_fab'),

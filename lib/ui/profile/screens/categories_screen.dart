@@ -8,6 +8,7 @@ import '../../../core/utils/sort_utils.dart';
 import '../../../data/models/category.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class CategoriesScreen extends StatelessWidget {
   const CategoriesScreen({super.key});
@@ -18,7 +19,9 @@ class CategoriesScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.categories)),
-      body: BlocBuilder<CategoryBloc, CategoryState>(
+      body: CenteredContentContainer(
+        maxWidth: 800,
+        child: BlocBuilder<CategoryBloc, CategoryState>(
         builder: (context, state) {
           if (state is! CategoriesLoaded) {
             return const Center(child: CircularProgressIndicator());
@@ -147,6 +150,7 @@ class CategoriesScreen extends StatelessWidget {
             },
           );
         },
+      ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddDialog(context, null),

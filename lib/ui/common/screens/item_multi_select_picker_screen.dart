@@ -21,6 +21,7 @@ import '../../../data/repositories/item_image_repository.dart';
 import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
 import '../widgets/item_thumbnail.dart';
+import '../widgets/responsive_layout.dart';
 
 class ItemMultiSelectPickerScreen extends StatefulWidget {
   const ItemMultiSelectPickerScreen({
@@ -89,7 +90,9 @@ class _ItemMultiSelectPickerScreenState
               ),
             ],
           ),
-          body: Column(
+          body: CenteredContentContainer(
+            maxWidth: 860,
+            child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -177,6 +180,7 @@ class _ItemMultiSelectPickerScreenState
                       ),
               ),
             ],
+          ),
           ),
           bottomNavigationBar: SafeArea(
             minimum: const EdgeInsets.all(16),

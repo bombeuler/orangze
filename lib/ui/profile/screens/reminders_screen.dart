@@ -7,6 +7,7 @@ import '../../../bloc/reminder/reminder_state.dart';
 import '../../../data/models/reminder.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class RemindersScreen extends StatefulWidget {
   const RemindersScreen({super.key});
@@ -22,7 +23,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.reminders)),
-      body: BlocBuilder<ReminderBloc, ReminderState>(
+      body: CenteredContentContainer(
+        maxWidth: 800,
+        child: BlocBuilder<ReminderBloc, ReminderState>(
         builder: (context, state) {
           if (state is RemindersLoaded) {
             final pending =
@@ -69,6 +72,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
           }
           return const Center(child: CircularProgressIndicator());
         },
+      ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddDialog,

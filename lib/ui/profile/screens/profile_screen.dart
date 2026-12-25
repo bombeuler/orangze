@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../bloc/settings/settings_bloc.dart';
 import '../../../bloc/settings/settings_state.dart';
 import '../../../l10n/l10n.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -14,8 +15,10 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      body: CenteredContentContainer(
+        maxWidth: 800,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           BlocBuilder<SettingsBloc, SettingsState>(
             builder: (context, state) {
@@ -109,6 +112,7 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

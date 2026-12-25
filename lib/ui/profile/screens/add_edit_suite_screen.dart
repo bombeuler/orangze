@@ -11,6 +11,7 @@ import '../../../bloc/settings/settings_bloc.dart';
 import '../../../bloc/settings/settings_state.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/screens/item_multi_select_picker_screen.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class AddEditSuiteScreen extends StatefulWidget {
   final String? suiteId;
@@ -86,8 +87,10 @@ class _AddEditSuiteScreenState extends State<AddEditSuiteScreen> {
             ),
           ],
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+        body: CenteredContentContainer(
+          maxWidth: 800,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
           child: Form(
             key: _formKey,
             child: Column(
@@ -164,6 +167,7 @@ class _AddEditSuiteScreenState extends State<AddEditSuiteScreen> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

@@ -6,6 +6,7 @@ import '../../../bloc/settings/settings_event.dart';
 import '../../../bloc/settings/settings_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/l10n.dart';
+import '../../common/widgets/responsive_layout.dart';
 import 'profile_screen.dart';
 
 class AppearanceScreen extends StatelessWidget {
@@ -16,7 +17,9 @@ class AppearanceScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.theme)),
-      body: BlocBuilder<SettingsBloc, SettingsState>(
+      body: CenteredContentContainer(
+        maxWidth: 860,
+        child: BlocBuilder<SettingsBloc, SettingsState>(
         builder: (context, state) {
           if (state is! SettingsLoaded) {
             return const Center(child: CircularProgressIndicator());
@@ -84,6 +87,7 @@ class AppearanceScreen extends StatelessWidget {
             ],
           );
         },
+      ),
       ),
     );
   }

@@ -29,6 +29,7 @@ import '../../../core/utils/sort_utils.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/responsive_layout.dart';
 import '../../home/screens/widgets/item_card.dart';
 
 enum ItemQuickFilter { frequent, expiringSoon, expired, outOfStock, noPhoto }
@@ -136,9 +137,11 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
               ? settingsState.settings.itemGridViewFor(activeIdentity)
               : _gridView;
           return Scaffold(
-            body: Column(
-              children: [
-                _buildSearch(context, l10n, gridView),
+            body: CenteredContentContainer(
+              maxWidth: 1160,
+              child: Column(
+                children: [
+                  _buildSearch(context, l10n, gridView),
                 if (_searchQuery.trim().isEmpty)
                   _buildQuickFilters(context, l10n),
                 if (_selectionMode) _buildSelectionBar(context, l10n),
@@ -258,6 +261,7 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                   ),
                 ),
               ],
+            ),
             ),
             floatingActionButton: _selectionMode
                 ? null

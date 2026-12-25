@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -13,8 +14,10 @@ class AboutScreen extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.about)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
+      body: CenteredContentContainer(
+        maxWidth: 800,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
         children: [
           Container(
             padding: const EdgeInsets.all(24),
@@ -63,6 +66,7 @@ class AboutScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -12,6 +12,7 @@ import '../../../l10n/l10n.dart';
 import '../../common/widgets/color_picker.dart';
 import '../../common/widgets/icon_picker.dart';
 import '../../common/widgets/image_picker_sheet.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class AddEditSpaceScreen extends StatefulWidget {
   final String? spaceId;
@@ -100,8 +101,10 @@ class _AddEditSpaceScreenState extends State<AddEditSpaceScreen> {
             ),
           ],
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+        body: CenteredContentContainer(
+          maxWidth: 800,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
           child: Form(
             key: _formKey,
             child: Column(
@@ -195,6 +198,7 @@ class _AddEditSpaceScreenState extends State<AddEditSpaceScreen> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

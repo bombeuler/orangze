@@ -19,6 +19,7 @@ import '../../../data/models/space.dart';
 import '../../../data/repositories/item_image_repository.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/widgets/confirm_dialog.dart';
+import '../../common/widgets/responsive_layout.dart';
 import '../../home/screens/widgets/item_card.dart';
 
 class SuiteDetailScreen extends StatelessWidget {
@@ -87,7 +88,9 @@ class SuiteDetailScreen extends StatelessWidget {
               ),
             ],
           ),
-          body: BlocBuilder<SpaceBloc, SpaceState>(
+          body: CenteredContentContainer(
+            maxWidth: 960,
+            child: BlocBuilder<SpaceBloc, SpaceState>(
             builder: (context, spaceState) {
               final spaces = spaceState is SpacesLoaded
                   ? spaceState.spaces
@@ -171,6 +174,7 @@ class SuiteDetailScreen extends StatelessWidget {
                 },
               );
             },
+          ),
           ),
         );
       },

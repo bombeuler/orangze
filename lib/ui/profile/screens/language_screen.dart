@@ -5,6 +5,7 @@ import '../../../bloc/settings/settings_bloc.dart';
 import '../../../bloc/settings/settings_event.dart';
 import '../../../bloc/settings/settings_state.dart';
 import '../../../l10n/l10n.dart';
+import '../../common/widgets/responsive_layout.dart';
 
 class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
@@ -14,7 +15,9 @@ class LanguageScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.language)),
-      body: BlocBuilder<SettingsBloc, SettingsState>(
+      body: CenteredContentContainer(
+        maxWidth: 800,
+        child: BlocBuilder<SettingsBloc, SettingsState>(
         builder: (context, state) {
           if (state is! SettingsLoaded) {
             return const Center(child: CircularProgressIndicator());
@@ -49,6 +52,7 @@ class LanguageScreen extends StatelessWidget {
             ],
           );
         },
+      ),
       ),
     );
   }
