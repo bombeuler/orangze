@@ -27,6 +27,7 @@ import '../../../../l10n/l10n.dart';
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/confirm_dialog.dart';
 import '../../common/widgets/item_thumbnail.dart';
+import '../../common/widgets/responsive_layout.dart';
 import 'widgets/space_card.dart';
 
 class SpacesListScreen extends StatelessWidget {
@@ -154,123 +155,218 @@ class SpacesListScreen extends StatelessWidget {
                             expiredCount > 0 ||
                             expiringSoonCount > 0;
 
-                        return ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
-                          children: [
-                            _HomeSearchBar(
-                              hint: l10n.searchItemsHint,
-                              onTap: () => context.go('/items?focusSearch=1'),
-                            ),
-                            if (hasFocusRow) ...[
-                              const SizedBox(height: 14),
-                              _TodayFocusRow(
-                                todayBagCount: todayBagCount,
-                                todayBagPackedCount: todayBagPackedCount,
-                                expiredCount: expiredCount,
-                                expiringSoonCount: expiringSoonCount,
-                                onTapTodayBag: () => context.go('/suites'),
-                                onTapExpiry: () => context.go(
-                                  '/items?filter=${expiredCount > 0 ? 'expired' : 'expiringSoon'}',
+                        final isWide = context.isWideLayout;
+                        final padding = isWide
+                            ? const EdgeInsets.fromLTRB(24, 10, 24, 40)
+                            : const EdgeInsets.fromLTRB(16, 6, 16, 96);
+
+                        return SingleChildScrollView(
+                          padding: padding,
+                          child: CenteredContentContainer(
+                            maxWidth: 1160,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _HomeSearchBar(
+                                  hint: l10n.searchItemsHint,
+                                  onTap: () =>
+                                      context.go('/items?focusSearch=1'),
                                 ),
-                              ),
-                            ],
-                            if (frequentItems.isNotEmpty) ...[
-                              const SizedBox(height: 18),
-                              Row(
-                                children: [
-                                  Text(
-                                    l10n.frequentItems,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                  const Spacer(),
-                                  TextButton(
-                                    onPressed: () =>
-                                        context.go('/items?filter=frequent'),
-                                    child: Text(l10n.viewAll),
+                                if (hasFocusRow) ...[
+                                  const SizedBox(height: 14),
+                                  _TodayFocusRow(
+                                    todayBagCount: todayBagCount,
+                                    todayBagPackedCount: todayBagPackedCount,
+                                    expiredCount: expiredCount,
+                                    expiringSoonCount: expiringSoonCount,
+                                    onTapTodayBag: () => context.go('/suites'),
+                                    onTapExpiry: () => context.go(
+                                      '/items?filter=${expiredCount > 0 ? 'expired' : 'expiringSoon'}',
+                                    ),
                                   ),
                                 ],
-                              ),
-                              const SizedBox(height: 6),
-                              SizedBox(
-                                height: 78,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: frequentItems.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(width: 10),
-                                  itemBuilder: (_, index) {
-                                    final item = frequentItems[index];
-                                    final locationName =
-                                        locationsById[item.locationId]?.name;
-                                    final categoryName =
-                                        categoriesById[item.categoryId]?.name;
-                                    return _FrequentItemCard(
-                                      item: item,
-                                      imagePath: primaryImages[item.id],
-                                      locationName: locationName,
-                                      categoryName: categoryName,
-                                      onTap: () =>
-                                          context.push('/items/${item.id}'),
+                                if (frequentItems.isNotEmpty) ...[
+                                  const SizedBox(height: 18),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        l10n.frequentItems,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleMedium,
+                                      ),
+                                      const Spacer(),
+                                      TextButton(
+                                        onPressed: () => context.go(
+                                          '/items?filter=frequent',
+                                        ),
+                                        child: Text(l10n.viewAll),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  if (isWide)
+                                    GridView.builder(
+                                      key: const ValueKey(
+                                        'home_frequent_items_grid',
+                                      ),
+                                      shrinkWrap: true,
+                                      physics:
+                                          const NeverScrollableScrollPhysics(),
+                                      gridDelegate:
+                                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                                            maxCrossAxisExtent: 280,
+                                            mainAxisExtent: 82,
+                                            mainAxisSpacing: 10,
+                                            crossAxisSpacing: 10,
+                                          ),
+                                      itemCount: frequentItems.length > 8
+                                          ? 8
+                                          : frequentItems.length,
+                                      itemBuilder: (_, index) {
+                                        final item = frequentItems[index];
+                                        return _FrequentItemCard(
+                                          item: item,
+                                          imagePath: primaryImages[item.id],
+                                          locationName:
+                                              locationsById[item.locationId]
+                                                  ?.name,
+                                          categoryName:
+                                              categoriesById[item.categoryId]
+                                                  ?.name,
+                                          width: null,
+                                          onTap: () =>
+                                              context.push('/items/${item.id}'),
+                                        );
+                                      },
+                                    )
+                                  else
+                                    SizedBox(
+                                      height: 78,
+                                      child: ListView.separated(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount: frequentItems.length,
+                                        separatorBuilder: (_, _) =>
+                                            const SizedBox(width: 10),
+                                        itemBuilder: (_, index) {
+                                          final item = frequentItems[index];
+                                          final locationName =
+                                              locationsById[item.locationId]
+                                                  ?.name;
+                                          final categoryName =
+                                              categoriesById[item.categoryId]
+                                                  ?.name;
+                                          return _FrequentItemCard(
+                                            item: item,
+                                            imagePath: primaryImages[item.id],
+                                            locationName: locationName,
+                                            categoryName: categoryName,
+                                            onTap: () => context.push(
+                                              '/items/${item.id}',
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                ],
+                                const SizedBox(height: 18),
+                                Row(
+                                  children: [
+                                    Text(
+                                      l10n.mySpaces,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                    ),
+                                    const Spacer(),
+                                    TextButton.icon(
+                                      key: const ValueKey('add_space_fab'),
+                                      onPressed: () =>
+                                          context.push('/spaces/add'),
+                                      icon: const Icon(Icons.add, size: 18),
+                                      label: Text(l10n.addSpace),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                if (state.spaces.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 32),
+                                    child: EmptyState(
+                                      icon: Icons.home_work_outlined,
+                                      message: l10n.noSpaces,
+                                      hint: l10n.noSpacesHint,
+                                    ),
+                                  )
+                                else if (isWide)
+                                  GridView.builder(
+                                    key: const ValueKey('home_spaces_grid'),
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    gridDelegate:
+                                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                                          maxCrossAxisExtent: 380,
+                                          mainAxisExtent: 108,
+                                          mainAxisSpacing: 12,
+                                          crossAxisSpacing: 12,
+                                        ),
+                                    itemCount: state.spaces.length,
+                                    itemBuilder: (_, index) {
+                                      final space = state.spaces[index];
+                                      final spaceLocIds = locs
+                                          .where((l) => l.spaceId == space.id)
+                                          .map((l) => l.id)
+                                          .toSet();
+                                      final count = items
+                                          .where(
+                                            (i) => spaceLocIds.contains(
+                                              i.locationId,
+                                            ),
+                                          )
+                                          .length;
+                                      return SpaceCard(
+                                        space: space,
+                                        itemCount: count,
+                                        locationCount: spaceLocIds.length,
+                                        onTap: () =>
+                                            context.push('/spaces/${space.id}'),
+                                        onMore: () =>
+                                            _showSpaceMenu(context, space),
+                                      );
+                                    },
+                                  )
+                                else
+                                  ...state.spaces.map((space) {
+                                    final spaceLocIds = locs
+                                        .where((l) => l.spaceId == space.id)
+                                        .map((l) => l.id)
+                                        .toSet();
+                                    final count = items
+                                        .where(
+                                          (i) => spaceLocIds.contains(
+                                            i.locationId,
+                                          ),
+                                        )
+                                        .length;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 10,
+                                      ),
+                                      child: SpaceCard(
+                                        space: space,
+                                        itemCount: count,
+                                        locationCount: spaceLocIds.length,
+                                        onTap: () =>
+                                            context.push('/spaces/${space.id}'),
+                                        onMore: () =>
+                                            _showSpaceMenu(context, space),
+                                      ),
                                     );
-                                  },
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 18),
-                            Row(
-                              children: [
-                                Text(
-                                  l10n.mySpaces,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
-                                ),
-                                const Spacer(),
-                                TextButton.icon(
-                                  key: const ValueKey('add_space_fab'),
-                                  onPressed: () => context.push('/spaces/add'),
-                                  icon: const Icon(Icons.add, size: 18),
-                                  label: Text(l10n.addSpace),
-                                ),
+                                  }),
                               ],
                             ),
-                            const SizedBox(height: 6),
-                            if (state.spaces.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 32),
-                                child: EmptyState(
-                                  icon: Icons.home_work_outlined,
-                                  message: l10n.noSpaces,
-                                  hint: l10n.noSpacesHint,
-                                ),
-                              )
-                            else
-                              ...state.spaces.map((space) {
-                                final spaceLocIds = locs
-                                    .where((l) => l.spaceId == space.id)
-                                    .map((l) => l.id)
-                                    .toSet();
-                                final count = items
-                                    .where(
-                                      (i) => spaceLocIds.contains(i.locationId),
-                                    )
-                                    .length;
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: SpaceCard(
-                                    space: space,
-                                    itemCount: count,
-                                    locationCount: spaceLocIds.length,
-                                    onTap: () =>
-                                        context.push('/spaces/${space.id}'),
-                                    onMore: () =>
-                                        _showSpaceMenu(context, space),
-                                  ),
-                                );
-                              }),
-                          ],
+                          ),
                         );
                       },
                     );
@@ -279,13 +375,15 @@ class SpacesListScreen extends StatelessWidget {
               },
             ),
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            heroTag: 'home_add_item',
-            key: const ValueKey('home_add_item_fab'),
-            onPressed: () => context.push('/items/add'),
-            icon: const Icon(Icons.add),
-            label: Text(l10n.addItem),
-          ),
+          floatingActionButton: DesktopShellScope.hasSidebarNavigationOf(context)
+              ? null
+              : FloatingActionButton.extended(
+                  heroTag: 'home_add_item',
+                  key: const ValueKey('home_add_item_fab'),
+                  onPressed: () => context.push('/items/add'),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.addItem),
+                ),
         );
       },
     );
@@ -524,6 +622,7 @@ class _FrequentItemCard extends StatelessWidget {
     required this.locationName,
     required this.categoryName,
     required this.onTap,
+    this.width = 210,
   });
 
   final Item item;
@@ -531,56 +630,57 @@ class _FrequentItemCard extends StatelessWidget {
   final String? locationName;
   final String? categoryName;
   final VoidCallback onTap;
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 210,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                ItemThumbnail(
-                  imagePath: imagePath,
-                  size: 52,
-                  label: item.name,
-                  colorSeed: categoryName ?? item.name,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+    final card = Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ItemThumbnail(
+                imagePath: imagePath,
+                size: 52,
+                label: item.name,
+                colorSeed: categoryName ?? item.name,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    if (locationName != null && locationName!.isNotEmpty) ...[
+                      const SizedBox(height: 3),
                       Text(
-                        item.name,
+                        locationName!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      if (locationName != null && locationName!.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          locationName!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
-                      ],
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
+    if (width == null) return card;
+    return SizedBox(width: width, child: card);
   }
 }
